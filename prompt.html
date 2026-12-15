@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manhattan 3D – Prompt-Verlauf</title>
+<style>
+  :root { --bg: #f4f6f8; --card: #ffffff; --ink: #1d2630; --muted: #5b6672; --line: #d5dbe1; --accent: #2a6fa8; --tint: #eaf2f9; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--card); border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  header h1 { font-size: 17px; margin: 0 auto 0 0; }
+  header button { font: inherit; font-size: 13px; padding: 5px 12px; border: 1px solid var(--accent); background: var(--tint); color: var(--accent); border-radius: 4px; cursor: pointer; }
+  header button:hover { background: #d9e8f5; }
+  header input { font: inherit; font-size: 13px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 4px; min-width: 180px; }
+  main { max-width: 860px; margin: 16px auto 60px; padding: 0 12px; }
+  .meta { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+  details { background: var(--card); border: 1px solid var(--line); border-radius: 6px; margin: 0 0 8px; }
+  details[open] { border-color: var(--accent); }
+  summary { cursor: pointer; padding: 9px 12px; display: flex; gap: 10px; align-items: baseline; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: "\25B8"; color: var(--accent); width: 1em; flex: none; }
+  details[open] > summary::before { content: "\25BE"; }
+  summary .n { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 2.2em; flex: none; }
+  summary .t { font-weight: 600; }
+  .body { padding: 2px 14px 12px 44px; border-top: 1px solid var(--line); }
+  .label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 10px 0 2px; }
+  .prompt { background: var(--tint); border-left: 3px solid var(--accent); padding: 6px 10px; border-radius: 0 4px 4px 0; white-space: pre-wrap; }
+  .result p, .result ul { margin: 2px 0; }
+  .result ul { padding-left: 20px; }
+  .hidden { display: none; }
+  footer { max-width: 860px; margin: 0 auto 40px; padding: 0 12px; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Manhattan 3D – Prompt-Verlauf</h1>
+  <input type="search" id="q" placeholder="Filtern&hellip;" aria-label="Prompts filtern">
+  <button type="button" id="expandAll">Alle erweitern</button>
+  <button type="button" id="minimiseAll">Alle minimieren</button>
+</header>
+<main>
+  <p class="meta">Die Prompts aus der Sitzung vom 15.12.2026, in zeitlicher Reihenfolge, mit kurzem Ergebnis. Jeder Dialog lässt sich einzeln auf- und zuklappen. Ein Sketchfab-Token, das in Prompt 15 genannt wurde, ist entfernt. <span id="count"></span></p>
+  <div id="list"></div>
+</main>
+<footer>Die Ergebnisse sind Kurzfassungen. Vieles an der Seite <code>manhattan.html</code> wurde nur auf Syntaxfehler geprüft und nicht im Browser gesehen.</footer>
+
+<script>
+const ITEMS = [
+ ["Modell anfordern", "create a three.js model of manhattan", "Unterbrochen, dann als Zeitfrage beantwortet."],
+ ["Zeitfrage", "wie lange", "Schnelle Version etwa 3–5 Minuten, Version mit echten Gebäudedaten 15–30 Minuten."],
+ ["Schnelle Version im Hintergrund", "ja mach die schnelle version im hintergrund", "Hintergrund-Agent erstellte <code>manhattan.html</code>: stilisierte Insel, Wasser, Straßen, etwa 7.000 Quader, vier Wahrzeichen, Central Park, Orbit-Kamera."],
+ ["Wie lange noch", "wie lange noch", "Agent lief noch."],
+ ["Wie lange", "wie lange", "Agent lief noch."],
+ ["Startsound", "play launch sound", "Systemton „Glass“ abgespielt."],
+ ["Kein Raketensound", "ich höre keine sound beim raketensart", "Lautstärke geprüft (50 %, nicht stumm), Raketensound synthetisiert und abgespielt."],
+ ["Kein Sound beim Start", "ich höre keine sound beim start", "Rückfrage: Sound beim Öffnen der Seite oder beim Start von Claude Code."],
+ ["Auswahl 1", "1", "Raketenstart-Sound per Web Audio in die Seite eingebaut; er startet beim ersten Klick."],
+ ["Echte Gebäude", "verwende echt gebüde und baue sie im hintergrund ein", "Agent baute etwa 45.150 echte Gebäude aus NYC Open Data ein (Overpass/OSM war nicht erreichbar), dazu echte Bezirksgrenzen, Straßenachsen und Park."],
+ ["Berühmteste Sehenswürdigkeiten", "what are the most famous sights in manhattan", "Liste: Hochhäuser, Plätze, Parks, Museen, Brooklyn Bridge, UN u. a."],
+ ["Modelle herunterladen", "download the detailed models of these sights for being integrated into the the modell later on", "Sketchfab verlangt ein Konto (HTTP 401). Mehrere CC-BY-Treffer gefunden, Download nicht möglich."],
+ ["Auswahl 2", "2", "Ohne Konto nur das vereinfachte Empire State Building von Wikimedia Commons (CC BY 4.0) gefunden."],
+ ["Sketchfab öffnen", "open the sketch fab site", "Anmeldeseite im Browser geöffnet."],
+ ["Token übergeben", "hier ist das token [entfernt] hole was du kriegen kannst von dort", "Token nur im Aufruf verwendet. Erste Auswahl enthielt falsche Treffer (Lego, Wandteppich, Minecraft u. a.), diese wurden entfernt. Behalten: One WTC, Chrysler, Flatiron, Statue of Liberty, St. Patrick's, Times Square (ungeprüft)."],
+ ["Einbauen", "baue sie ein", "GLB-Dateien mit gltf-transform verkleinert, in <code>sights_data.js</code> eingebettet, auf echte Koordinaten und Höhen skaliert, Quader darunter ausgeblendet."],
+ ["Wie lange", "wie lange", "Bildtest ausstehend, Abbruch durch den Benutzer."],
+ ["Weiter", "mach weiter", "Erneut abgebrochen."],
+ ["How long", "how long", "Rückfrage, ob der Bildtest laufen soll."],
+ ["Screenshots im Hintergrund", "contunue screenshots in background", "Lief ohne Ergebnis und wurde nach 10 Minuten beendet; der Headless-Chrome lieferte keine Bilder."],
+ ["Point-and-Click", "enable point and click navigation", "Klick fliegt die Kamera zum Punkt, Doppelklick zoomt weiter heran."],
+ ["Unklare Eingabe", "s", "Als Tippfehler oder Statusfrage behandelt."],
+ ["Glühen, Nähe, Menü", "make modelled sight yellowish glare, allow to get closer. add the list of sight in the menue so you can target them", "Gelbliches Glühen, Mindestabstand deutlich gesenkt, Sights-Liste im Panel mit Flug zum Ziel."],
+ ["Durch die Straßen wandern", "ich möchte durch die strassen wandern können", "Wandermodus (Taste F) mit Augenhöhe 1,7 m, W/A/S/D, Maus-Blick und Kollision mit Gebäuden."],
+ ["Texturen", "provide the open street map buildings with texture", "Prozedurale Fassadentextur mit Fenstern; Materialien Backstein, Sandstein, Beton, Glas per Zufall. Hinweis: Die Daten stammen aus NYC Open Data, nicht aus OSM."],
+ ["Weitere Wahrzeichen", "there must be models of empire state, waldorf astoria, the one on central park with the water spiting dragons dakota, columbia university, wallstreet bull", "Eingebaut: Empire State (NanoRay), Dakota (stilisiert), Charging Bull, Alma Mater. Waldorf Astoria nicht gefunden, Columbia nur die Statue."],
+ ["Guggenheim", "guggenheim museum", "Modell von vSpline (CC BY, 9.784 Flächen) eingebaut."],
+ ["Über Straßenhöhe bleiben", "when navigatin through street stay above street level", "Orbit-Kamera mindestens 2 m über der Straße."],
+ ["Kollision vermeiden", "evoid collistions with buildings", "Kamera dringt nicht mehr in Gebäude ein (Rücksetzen beim Orbit, Anheben beim Flug); Höhe im Wandermodus berücksichtigt."],
+ ["Nachtmodus", "allow electable night mode with true astronomic night sky, and moon in astronomically correct position", "Sonne, Mond (Meeus, Parallaxe, Phase) und 5.044 Sterne für New Yorker Zeit; Formeln gegen bekannte Ereignisse geprüft. Planeten und Milchstraße fehlen."],
+ ["Stärkere Sterne, Messier", "stronger stars with messier objects", "Sterne größer und heller; 110 Messier-Objekte als Marker mit Namen."],
+ ["Himmel, Fensterlichter", "allow to look up in the sky, random going on and off lights in the windows", "Taste U und Knopf zum Hochschauen; Fenster schalten im Shader zufällig an und aus."],
+ ["Nicht nach oben schauen", "cannot look up", "Rückfrage zur Bedienung; Test-Chrome lieferte kein Ergebnis."],
+ ["Bis zum Zenit", "i want to be able to look up all the way to the zenith", "Beim Weiterziehen am Horizontlimit schaltet die Ansicht in einen Freiblick bis 89,99°."],
+ ["Panel nicht scrollbar", "gui pannel ist nicht scrollbar", "Panel mit maximaler Fensterhöhe und vertikalem Scrollen."],
+ ["Quader unter Modellen entfernen", "take way the open streetmap building on the detailed models", "Rechteck pro Wahrzeichen; berührende Quader werden ausgeblendet. St. Patrick's und Guggenheim nach Grundfläche skaliert."],
+ ["Freiheitsstatue auf Gebäude", "statue of liberty steht immer noch auf openstreet map gebäude [Screenshot mit sternförmigem Gebäude]", "Es war die Sternfestung Fort Wood; das Gebäude, das den Mittelpunkt der Statue enthält, wird entfernt."],
+ ["Im Wandermodus bleiben", "stay in walkmode all the time allow looking up also in walkmode which is the same as point and click", "Wandermodus bleibt an; Klick auf den Boden geht dorthin, Klick in den Himmel dreht dorthin; Scrollen und Ziehen neigen den Blick bis zum Zenit; Sights-Knöpfe setzen neben das Wahrzeichen."],
+ ["Verkehr", "generate traffic mainly cabs and buses", "Etwa 4.470 Fahrzeuge (2.500 Taxis, 520 Busse, 1.450 Autos) auf den Straßenachsen, mit Scheinwerfern bei Nacht. Keine Ampeln, keine Abstandslogik."],
+ ["Prompt-Datei", "copy prompt md to prompt.html with expandable and minimisable dialogs", "Der Arbeitsordner existierte nicht mehr; keine Quelldatei gefunden."],
+ ["Ordner wechseln", "change to ../../Manhattan", "Der genannte Ordner existierte ebenfalls nicht; die Shell blieb im gelöschten Ordner hängen."],
+ ["HTML jetzt erstellen", "hown create the prompt htmk", "Diese Seite. Es gab keine Quelldatei <code>prompt.md</code>; die Prompts stammen aus dem Gesprächsverlauf."]
+];
+const list = document.getElementById('list'), q = document.getElementById('q');
+const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+ITEMS.forEach((it, i) => {
+  const d = document.createElement('details');
+  d.innerHTML = `<summary><span class="n">${i + 1}</span><span class="t">${esc(it[0])}</span></summary>
+    <div class="body"><div class="label">Prompt</div><div class="prompt">${esc(it[1])}</div>
+    <div class="label">Ergebnis</div><div class="result"><p>${it[2]}</p></div></div>`;
+  d.dataset.text = (it[0] + ' ' + it[1] + ' ' + it[2]).toLowerCase();
+  list.appendChild(d);
+});
+const all = () => [...list.querySelectorAll('details')];
+document.getElementById('expandAll').onclick = () => all().forEach(d => { if (!d.classList.contains('hidden')) d.open = true; });
+document.getElementById('minimiseAll').onclick = () => all().forEach(d => d.open = false);
+q.addEventListener('input', () => {
+  const t = q.value.trim().toLowerCase(); let n = 0;
+  all().forEach(d => { const show = !t || d.dataset.text.includes(t); d.classList.toggle('hidden', !show); if (show) n++; });
+  document.getElementById('count').textContent = t ? n + ' Treffer.' : '';
+});
+</script>
+</body>
+</html>

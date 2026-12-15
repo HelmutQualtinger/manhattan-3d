@@ -61,6 +61,11 @@ python3 -I tools/build_sights_data.py sights_opt sights_data.js KEY ...
 - Landmark models have no verified yaw. Some are stylized (The Dakota) or simplified.
 - No building interiors, no bridges or tunnels, no water collision for the walker.
 
+## Prompt history
+
+[prompt.html](prompt.html) lists the prompts used to build this model, as collapsible dialogs with a short result each
+(https://helmutqualtinger.github.io/manhattan-3d/prompt.html).
+
 ## Attribution
 
 See [ATTRIBUTION.md](ATTRIBUTION.md). The landmark models are CC BY 4.0 and credit their authors; map data comes from NYC Open Data.

@@ -8,6 +8,5 @@ sights_opt/
 __pycache__/
 .DS_Store
 Prompt.md
-prompt.html
 Three.js*
 tools/md_to_html.py

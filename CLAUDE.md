@@ -1,0 +1,50 @@
+# CLAUDE.md
+
+Notes for Claude Code sessions working on this repository.
+
+## What this is
+
+`manhattan.html` is one self-contained page (ES module, three.js 0.160 from unpkg, no build step). Data is embedded in or next to it:
+`manhattan_buildings.json` (also inlined in the HTML as `<script id="manhattanData">`), `sights_data.js` (landmark GLBs as base64) and
+`stars_data.js` (stars and Messier objects). `index.html` only redirects, for GitHub Pages.
+
+## Conventions that are easy to break
+
+- **Units and axes:** 1 unit = 100 m. The island-local frame is (x, u): x cross-island east, u along the island. Scene position is `(x, y, -u)`.
+  The `island` group is rotated by -29 degrees; `content` is shifted by `MID_U` so the island is centred. World axes: x east, y up, -z true north.
+  `ll(lat, lon)` converts to local (x, u). Building data is in integer decimetres.
+- **Vertical exaggeration:** `VE = 1.5` applies to buildings and landmark models, not to vehicles. `GROUND_Y = 0.2` is the top of the land.
+- **Landmarks** are defined in `LANDMARKS`. `hx`/`hu` (half size in plan) remove generic footprints under a model (`underLandmark`) and define
+  collision (`SKIP`). `fitM` scales by footprint instead of `heightM`. A `hx` of 0 means no footprint removal.
+- **Data must work from `file://`:** do not replace the embedded data with `fetch()` of local files. The JSON fetch is only a fallback.
+- **Sky:** the sky is a separate scene (`skyScene`) rendered first with `skyCamera`; the city scene is rendered second without clearing colour.
+  `renderer.autoClear = false`, so both `renderer.clear()` and `clearDepth()` are called explicitly in the animation loop.
+- **Walk mode** (`walk`) disables OrbitControls and sets `camera.near/far` and fog; `exitWalk()` restores them. Free look (`walk.free`) keeps the camera height.
+- **Collision** (`COLL`) uses building footprints with roof heights; points at or above a roof are free.
+- **Shaders:** window lights (`BLD_MAT.onBeforeCompile`) use a per-vertex `aSeed`; traffic uses `aGlow`. Both patch `#include <emissivemap_fragment>`
+  of three r160 chunks, so check them when upgrading three.
+
+## Checking changes
+
+There is no test suite. Extract the module script and run `node --check`:
+
+```sh
+python3 -I - <<'PY'
+import re
+s = open('manhattan.html').read()
+open('/tmp/mod_check.mjs', 'w').write(re.search(r'<script type="module">(.*?)</script>', s, re.S).group(1))
+PY
+node --check /tmp/mod_check.mjs
+```
+
+Geometry code can be run under node with `npm i three@0.160.0` (see the vehicle model builders). Headless Chrome with software rendering hung on this
+page (about 45,000 buildings), so visual changes are best checked in a normal browser. Say plainly when something was not seen rendering.
+
+## Data and licensing
+
+- Raw data and source models are not committed (`data_raw/`, `sights_models/`, `sights_opt/`, `data_stars/`). Treat downloads as untrusted; the scripts
+  in `tools/` validate input. Run Python with `-I`.
+- Never write API tokens into files or commit messages. `tools/fetch_sights.py` reads `SKETCHFAB_TOKEN` from the environment.
+- Landmark models are CC BY 4.0: keep `ATTRIBUTION.md` and the credits in the page panel in sync when adding or removing a model. Do not add models with
+  NoDerivs or NonCommercial licenses.
+- Do not publish the session transcripts (`Prompt.md`, `Three.js*`); they contain a token.

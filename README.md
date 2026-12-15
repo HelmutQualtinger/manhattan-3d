@@ -1,0 +1,70 @@
+# Manhattan 3D
+
+A stylized 3D model of Manhattan that runs in the browser with three.js. It uses real building footprints and roof heights, real street
+centerlines, ten detailed landmark models, traffic, and an astronomically computed night sky.
+
+**Live page:** https://helmutqualtinger.github.io/manhattan-3d/ (the page is large, about 30 MB, so the first load takes a moment).
+
+## What it shows
+
+- About 45,000 buildings from NYC Open Data, extruded to their roof height (vertical exaggeration 1.5x), with procedural facade textures.
+  Facade materials (brick, sandstone, concrete, glass) are assigned by a hash, not from real material data.
+- Borough outlines, Central Park, water, and the real street grid, rotated 29 degrees from true north.
+- Detailed models of the Empire State Building, One World Trade Center, Chrysler Building, Flatiron Building, Statue of Liberty,
+  St. Patrick's Cathedral, The Dakota (stylized), Charging Bull, Alma Mater (Columbia University) and Guggenheim Museum. They glow yellow
+  and can be targeted from the menu.
+- Traffic of about 4,000 vehicles on the street centerlines: yellow cabs, MTA-style buses and private cars (sedan, SUV, hatchback).
+  There are no traffic lights or car-following rules, so vehicles can overlap.
+- A night mode with the Sun, Moon (position, parallax and phase), about 5,000 stars and the 110 Messier objects for a chosen New York time.
+  Windows switch on and off at random, and vehicles have headlights.
+
+## Controls
+
+| Action | Input |
+|---|---|
+| Orbit, pan, zoom | Mouse drag, right-drag or Shift-drag, wheel |
+| Fly to a point | Click; double-click zooms in further |
+| Walk through the streets | `F` or the menu button. Click the ground to walk there, click the sky to turn toward it, `W`/`A`/`S`/`D` or arrows to move, `Shift` to run |
+| Look up to the zenith | Drag or scroll in walk mode, or keep dragging upward at the horizon limit of the orbit view; `U` looks at the Moon or the sky |
+| Night mode | Panel, "Sky": New York time, speed, light pollution, Messier objects |
+
+Buildings block the camera and the walker; the camera stays above street level.
+
+## Run locally
+
+Open `manhattan.html` (or `index.html`) in a browser. All data is embedded, so no server is needed. three.js is loaded from unpkg, so an
+internet connection is required.
+
+## Rebuild the data
+
+The raw downloads and source models are not in the repository (about 130 MB). Scripts in `tools/` rebuild the embedded data:
+
+```sh
+# buildings, streets, boroughs, park: put the NYC Open Data downloads in data_raw/ (see the docstring of build_data.py)
+python3 -I tools/build_data.py data_raw manhattan_buildings.json
+python3 -I tools/inline_data.py manhattan.html manhattan_buildings.json
+
+# stars and Messier objects (d3-celestial GeoJSON files)
+python3 -I tools/build_stars_data.py stars.6.json messier.json stars_data.js
+
+# landmark models: download CC BY models from Sketchfab (needs a free API token in SKETCHFAB_TOKEN), then optimize and embed
+SKETCHFAB_TOKEN=... python3 -I tools/fetch_sights.py sights_models
+npx @gltf-transform/cli optimize sights_models/KEY/scene.gltf sights_opt/KEY.glb --compress false --texture-compress webp --texture-size 512
+python3 -I tools/build_sights_data.py sights_opt sights_data.js KEY ...
+```
+
+## Known limits
+
+- The page was checked for syntax errors and the sky formulas against known events (a solar eclipse, a full moon, Polaris, Sirius). Large parts were
+  not verified in a browser: model orientation on their sites, frame rate, and the look of the night sky.
+- The Moon is drawn at twice its real angular size, without libration. Planets, the Milky Way and atmospheric refraction are not modelled.
+- Landmark models have no verified yaw. Some are stylized (The Dakota) or simplified.
+- No building interiors, no bridges or tunnels, no water collision for the walker.
+
+## Attribution
+
+See [ATTRIBUTION.md](ATTRIBUTION.md). The landmark models are CC BY 4.0 and credit their authors; map data comes from NYC Open Data.
+
+## License
+
+No license has been chosen for the code yet; all rights are reserved until one is added. Third-party assets keep their own licenses.

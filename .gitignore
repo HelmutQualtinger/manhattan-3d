@@ -1,0 +1,13 @@
+# raw downloads and source models are reproducible and large; see README
+data_raw/
+data_stars/
+sights_models/
+sights_opt/
+# local notes, session exports, caches
+*.md.bak
+__pycache__/
+.DS_Store
+Prompt.md
+prompt.html
+Three.js*
+tools/md_to_html.py

@@ -30,10 +30,46 @@ License text: https://creativecommons.org/licenses/by/4.0/
 
 Vehicles, facade textures, the Moon surface and the launch sound are procedural; none uses third-party assets.
 
+## Messier photographs (NASA / ESA, public domain)
+
+The photographs in the window that opens when a Messier object is clicked in the night sky come from Wikimedia Commons. Only files whose Commons licence is
+"Public domain" and whose credit names NASA, ESA, STScI or a similar agency are used (`tools/build_messier_images.py` checks both again when it runs).
+They are scaled to 320 px and embedded in `messier_images.js`; the raw downloads are not committed (`data_raw/`). No credit is legally required, it is given anyway.
+The descriptions are written for this project.
+
+| Object | Commons file | Credit |
+|---|---|---|
+| M1 | Crab Nebula.jpg | NASA , ESA , J. Hester and A. Loll (Arizona State University) |
+| M3 | NASA’s Hubble Spots Star-Spangled Cosmic Scene (M3).jpg | NASA, ESA, and A. Sarajedini (Florida Atlantic University); Processing: Gladys Kober (NASA/Catholic University of America) |
+| M28 | M28 - HST-U-V-IR.jpg | Credits: NASA, ESA, STScI, R. Buonanno (Universita di Roma Tor Vergata), K. Gebhardt (University of Texas at Austin), J. Grindlay (Harvard U |
+| M42 | Orion Nebula - Hubble 2006 mosaic 18000.jpg | NASA, ESA, M. Robberto (Space Telescope Science Institute/ESA) and the Hubble Space Telescope Orion Treasury Project Team |
+| M43 | M43 HST.jpg | NASA, ESA, M. Robberto (Space Telescope Science Institute/ESA) and the Hubble Space Telescope Orion Treasury Project Team |
+| M51 | Messier51 sRGB.jpg | NASA and European Space Agency |
+| M56 | Messier 56 Hubble WikiSky.jpg | en:NASA , en:STScI , en:WikiSky |
+| M63 | M63 (NGC 5055).jpg | NASA/ESA - The Hubble Legacy Archive (HLA): Space Telescope Science Institute (STScI), the Space Telescope European Coordinating Facility (S |
+| M65 | Messier 65 through the years.jpg | ESA/Hubble NASA |
+| M68 | Messier 68 Hubble WikiSky.jpg | en:NASA , en:STScI , en:WikiSky |
+| M72 | M72 Hubble WikiSky.jpg | en:NASA , en:STScI , en:WikiSky |
+| M74 | Webb and Hubble’s Views of Spiral Galaxy NGC 628 (2024-105).png | Image: NASA, ESA, CSA, STScI, Janice Lee (STScI), Thomas Williams (Oxford), PHANGS Team |
+| M77 | Messier 77 spiral galaxy by HST.jpg | NASA, ESA A. van der Hoeven |
+| M81 | Messier 81 HST.jpg | NASA, ESA and the Hubble Heritage Team (STScI/AURA) |
+| M82 | M82 HST ACS 2006-14-a-large web.jpg | NASA, ESA, and The Hubble Heritage Team (STScI/AURA) |
+| M87 | Messier 87 Hubble WikiSky.jpg | en:NASA , en:STScI , en:WikiSky |
+| M92 | M92 Hubble WikiSky.jpg | en:NASA , en:STScI , en:WikiSky |
+| M106 | Messier 106 visible and infrared composite.jpg | NASA, ESA, the Hubble Heritage Team (STScI/AURA), and R. Gendler (for the Hubble Heritage Team). Acknowledgment: J. GaBany |
+| M107 | Messier 107 Hubble WikiSky.jpg | en:NASA , en:STScI , en:WikiSky |
+
 ## OpenStreetMap
 
-The footpaths and water bodies of Central Park come from OpenStreetMap, (c) OpenStreetMap contributors, licensed under the ODbL (https://www.openstreetmap.org/copyright). They were fetched with an Overpass query and processed by `tools/build_paths.py` and `tools/build_water.py`; the raw download is not committed (`data_raw/`).
+The footpaths, water bodies, meadows, woods and pitches of Central Park come from OpenStreetMap, (c) OpenStreetMap contributors, licensed under the ODbL (https://www.openstreetmap.org/copyright). They were fetched with an Overpass query and processed by `tools/build_paths.py`, `tools/build_water.py` and `tools/build_meadows.py`; the raw download is not committed (`data_raw/`).
 
 ## Terrain
 
 Ground heights come from the AWS Open Data "Terrain Tiles" (Terrarium encoding, zoom 14; built from USGS 3DEP and other open elevation sources, https://registry.opendata.aws/terrain-tiles/), sampled on a 20 m grid by `tools/build_terrain.py`. The downloaded tiles are not committed (`data_raw/`).
+
+## Messier photos of the Huchenfeld Observatory (linked, not copied)
+
+For Messier objects without an embedded NASA/ESA photo the info window shows a photo from the series of the Sternwarte Huchenfeld (Bernd Weisheit),
+https://www.pro-bw.de/messier/. The rights to these photos belong to the observatory. They are **not** part of this repository: `messier_photo_urls.js`
+(built by `tools/build_messier_urls.py`) only lists their addresses, and the visitor's browser loads each image from the original server when the window
+is opened (without a referrer). The window names the author and links to the page. `messier_photo_urls.js` is kept local and is not published in this repository (it is listed in `.gitignore`); without it the window shows only the embedded NASA/ESA photos.

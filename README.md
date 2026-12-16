@@ -16,6 +16,7 @@ centerlines, ten detailed landmark models, traffic, and an astronomically comput
 - Traffic of about 4,000 vehicles on the street centerlines: yellow cabs, MTA-style buses and private cars (sedan, SUV, hatchback).
   There are no traffic lights or car-following rules, so vehicles can overlap.
 - A night mode with the Sun, Moon (position, parallax and phase), about 5,000 stars and the 110 Messier objects for a chosen New York time.
+- Clicking a Messier object in the night sky opens a window with a description and, for 19 objects, a public-domain NASA/ESA photograph (`messier_images.js`).
   Windows switch on and off at random, and vehicles have headlights.
 
 ## Controls
@@ -50,6 +51,8 @@ python3 -I tools/inline_data.py manhattan.html manhattan_buildings.json
 
 # stars and Messier objects (d3-celestial GeoJSON files)
 python3 -I tools/build_stars_data.py stars.6.json messier.json stars_data.js
+# Messier photographs (public domain NASA/ESA, from Wikimedia Commons; needs curl and ImageMagick)
+python3 -I tools/build_messier_images.py messier_images.js
 
 # landmark models: download CC BY models from Sketchfab (needs a free API token in SKETCHFAB_TOKEN), then optimize and embed
 SKETCHFAB_TOKEN=... python3 -I tools/fetch_sights.py sights_models

@@ -10,3 +10,5 @@ __pycache__/
 Prompt.md
 Three.js*
 tools/md_to_html.py
+# addresses of third-party photos, local use only
+messier_photo_urls.js

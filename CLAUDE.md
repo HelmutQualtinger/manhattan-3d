@@ -6,7 +6,7 @@ Notes for Claude Code sessions working on this repository.
 
 `manhattan.html` is one self-contained page (ES module, three.js 0.160 from unpkg, no build step). Data is embedded in or next to it:
 `manhattan_buildings.json` (also inlined in the HTML as `<script id="manhattanData">`), `sights_data.js` (landmark GLBs as base64) and
-`stars_data.js` (stars and Messier objects). `index.html` only redirects, for GitHub Pages.
+`stars_data.js` (stars and Messier objects), `messier_images.js` (public-domain NASA/ESA photos for the Messier click window; optional, the page guards `window.MESSIER_IMG`). `index.html` only redirects, for GitHub Pages.
 
 ## Conventions that are easy to break
 

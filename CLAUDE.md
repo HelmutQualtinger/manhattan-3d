@@ -13,14 +13,15 @@ Notes for Claude Code sessions working on this repository.
 - **Units and axes:** 1 unit = 100 m. The island-local frame is (x, u): x cross-island east, u along the island. Scene position is `(x, y, -u)`.
   The `island` group is rotated by -29 degrees; `content` is shifted by `MID_U` so the island is centred. World axes: x east, y up, -z true north.
   `ll(lat, lon)` converts to local (x, u). Building data is in integer decimetres.
-- **Vertical exaggeration:** `VE = 1.5` applies to buildings and landmark models, not to vehicles. `GROUND_Y = 0.2` is the top of the land.
+- **Vertical exaggeration:** `VE = 1.5` applies to buildings and landmark models, not to vehicles. `GROUND_Y = 0.2` is sea level (the land slab); real ground height comes from `terrainY(x, u)` (elevation grid `DATA.terrain`, 20 m, VE applied) and everything that stands on the ground (buildings, roads, paths, trees, vehicles, landmarks, camera floor via `groundAt`) must use it.
 - **Landmarks** are defined in `LANDMARKS`. `hx`/`hu` (half size in plan) remove generic footprints under a model (`underLandmark`) and define
   collision (`SKIP`). `fitM` scales by footprint instead of `heightM`. A `hx` of 0 means no footprint removal.
 - **Data must work from `file://`:** do not replace the embedded data with `fetch()` of local files. The JSON fetch is only a fallback.
 - **Sky:** the sky is a separate scene (`skyScene`) rendered first with `skyCamera`; the city scene is rendered second without clearing colour.
   `renderer.autoClear = false`, so both `renderer.clear()` and `clearDepth()` are called explicitly in the animation loop.
-- **Walk mode** (`walk`) disables OrbitControls and sets `camera.near/far` and fog; `exitWalk()` restores them. Free look (`walk.free`) keeps the camera height.
-- **Collision** (`COLL`) uses building footprints with roof heights; points at or above a roof are free.
+- **Navigation** is one mode (`nav`, `stepNav`): a first-person camera with yaw/pitch, free height, grab-style drag, wheel dolly, WASD, click-to-fly (`flyTo`). There is no
+  OrbitControls and no separate walk mode; do not reintroduce one. `camera.near/far` follow the height above the street.
+- **Collision** (`COLL.blocked(x, u, y)`) uses building footprints with roof heights; points at or above a roof are free. The camera uses it through `moveBy`.
 - **Shaders:** window lights (`BLD_MAT.onBeforeCompile`) use a per-vertex `aSeed`; traffic uses `aGlow`. Both patch `#include <emissivemap_fragment>`
   of three r160 chunks, so check them when upgrading three.
 

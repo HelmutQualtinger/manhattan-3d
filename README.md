@@ -10,7 +10,7 @@ centerlines, ten detailed landmark models, traffic, and an astronomically comput
 - About 45,000 buildings from NYC Open Data, extruded to their roof height (vertical exaggeration 1.5x), with procedural facade textures.
   Facade materials (brick, sandstone, concrete, glass) are assigned by a hash, not from real material data.
 - Borough outlines, Central Park, water, and the real street grid, rotated 29 degrees from true north.
-- Detailed models of the Empire State Building, One World Trade Center, Chrysler Building, Flatiron Building, Statue of Liberty,
+- Detailed models of the Empire State Building, One World Trade Center, Chrysler Building, Statue of Liberty,
   St. Patrick's Cathedral, The Dakota (stylized), Charging Bull, Alma Mater (Columbia University) and Guggenheim Museum. They glow yellow
   and can be targeted from the menu.
 - Traffic of about 4,000 vehicles on the street centerlines: yellow cabs, MTA-style buses and private cars (sedan, SUV, hatchback).
@@ -20,15 +20,18 @@ centerlines, ten detailed landmark models, traffic, and an astronomically comput
 
 ## Controls
 
+One navigation mode: a first-person camera that moves at any height. Fly low to walk the streets.
+
 | Action | Input |
 |---|---|
-| Orbit, pan, zoom | Mouse drag, right-drag or Shift-drag, wheel |
-| Fly to a point | Click; double-click zooms in further |
-| Walk through the streets | `F` or the menu button. Click the ground to walk there, click the sky to turn toward it, `W`/`A`/`S`/`D` or arrows to move, `Shift` to run |
-| Look up to the zenith | Drag or scroll in walk mode, or keep dragging upward at the horizon limit of the orbit view; `U` looks at the Moon or the sky |
+| Look around, up to the zenith | Drag (the scene follows the pointer) |
+| Move forward and back (zoom) | Mouse wheel, trackpad scroll or pinch |
+| Move | `W`/`A`/`S`/`D` or arrows; `Space`/`E` up, `C`/`Q` down; `Shift` faster. Speed grows with the height above the street |
+| Fly to a point | Click; double-click gets close; clicking the sky turns the view toward it |
+| Sights | Panel list: flies next to a landmark and looks at it. `U` turns toward the Moon or the sky |
 | Night mode | Panel, "Sky": New York time, speed, light pollution, Messier objects |
 
-Buildings block the camera and the walker; the camera stays above street level.
+Buildings block the camera below their roofs, and the street is the floor.
 
 ## Run locally
 

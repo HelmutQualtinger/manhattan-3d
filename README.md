@@ -30,6 +30,7 @@ One navigation mode: a first-person camera that moves at any height. Fly low to 
 | Fly to a point | Click; double-click gets close; clicking the sky turns the view toward it |
 | Sights | Panel list: flies next to a landmark and looks at it. `U` turns toward the Moon or the sky |
 | Night mode | Panel, "Sky": New York time, speed, light pollution, Messier objects |
+| Night mode by link | `?night=1`, optionally `&time=2026-12-24T22:30` (New York time; `time` alone also switches night mode on) |
 
 Buildings block the camera below their roofs, and the street is the floor.
 

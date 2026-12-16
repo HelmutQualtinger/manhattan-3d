@@ -1653,6 +1653,14 @@ document.getElementById('optFlicker').addEventListener('change', e => { WIN_FLIC
 document.getElementById('optMessier').addEventListener('change', e => { sky.messier = e.target.checked; applySky(); });
 document.getElementById('optPollution').addEventListener('change', e => { sky.lightPollution = e.target.checked; applySky(); });
 document.getElementById('skyTime').value = toNYInput(sky.date);
+{                                                             // URL switches: ?night=1 and optionally &time=2026-12-24T22:30 (New York time)
+  const q = new URLSearchParams(location.search), on = v => v !== null && !/^(0|false|off|no)$/i.test(v);
+  const t = q.get('time');
+  if (t && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(t) && !isNaN(fromNYInput(t))) { sky.userTime = true; sky.date = fromNYInput(t); }
+  if (on(q.get('night')) || (t && !q.has('night'))) {
+    const cb = document.getElementById('optNight'); cb.checked = true; cb.dispatchEvent(new Event('change'));
+  }
+}
 function stepSky(dt) {
   WIN_TIME.value = performance.now() / 1000;
   messierMat.uniforms.uPxPerDeg.value = renderer.domElement.height / camera.fov;

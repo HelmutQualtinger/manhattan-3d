@@ -72,4 +72,4 @@ Ground heights come from the AWS Open Data "Terrain Tiles" (Terrarium encoding, 
 For Messier objects without an embedded NASA/ESA photo the info window shows a photo from the series of the Sternwarte Huchenfeld (Bernd Weisheit),
 https://www.pro-bw.de/messier/. The rights to these photos belong to the observatory. They are **not** part of this repository: `messier_photo_urls.js`
 (built by `tools/build_messier_urls.py`) only lists their addresses, and the visitor's browser loads each image from the original server when the window
-is opened (without a referrer). The window names the author and links to the page. `messier_photo_urls.js` is kept local and is not published in this repository (it is listed in `.gitignore`); without it the window shows only the embedded NASA/ESA photos.
+is opened (without a referrer). The window names the author and links to the page. Without `messier_photo_urls.js` the window shows only the embedded NASA/ESA photos.

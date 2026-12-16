@@ -102,7 +102,7 @@
   <label><input type="checkbox" id="optNight"> Night mode (astronomical sky)</label>
   <div id="skyCtl" style="display:none">
     <div class="skyrow"><input type="datetime-local" id="skyTime" aria-label="New York time"> <span style="font-size:11px">New York time</span></div>
-    <div class="skyrow"><button type="button" id="skyNow">Now</button><button type="button" id="skyM1">&minus;1 h</button><button type="button" id="skyP1">+1 h</button><button type="button" id="skyNight">Next night</button></div>
+    <div class="skyrow"><button type="button" id="skyNow">Now</button><button type="button" id="skyM1">&minus;1 h</button><button type="button" id="skyP1">+1 h</button><button type="button" id="skyNight">Next night</button><button type="button" id="skyMoon">Moon</button></div>
     <div class="skyrow"><label style="display:inline">Speed <select id="skySpeed"><option value="0">paused</option><option value="60">1 min/s</option><option value="600">10 min/s</option><option value="3600">1 h/s</option></select></label></div>
     <label><input type="checkbox" id="optFlicker" checked> Windows switch on and off at random</label>
     <label><input type="checkbox" id="optMessier" checked> Messier objects (110, with names)</label>
@@ -113,6 +113,7 @@
   <h2>Sights (detailed models)</h2>
   <div class="sights" id="sightList"></div>
   <p class="hint">Landmark models (CC BY 4.0, Sketchfab): One World Trade Center and Chrysler Building by NanoRay; Empire State Building by NanoRay; The Dakota by Cristian Rangel (stylized); Guggenheim Museum by vSpline; Charging Bull by gelmi.com.br; Alma Mater by mkturkcan; Statue of Liberty by e-sfera; St Patrick's Cathedral by ishan.bs2015.</p>
+  <p class="hint">Brooklyn Bridge, Rockefeller Center, the UN and the Staten Island ferry terminals and ferries are procedural models (Rockefeller tower and Radio City on the real footprints).</p>
   <p class="hint">Facade textures are procedural (windows; brick, sandstone, concrete or glass assigned by a hash, not from real material data). Building data: NYC Open Data (Building Footprints, Borough Boundaries, Parks, Street Centerline). Road widths are assumed (avenues 24 m, streets 15 m), sidewalks (4.5 m, light concrete) are generated around each footprint; the footpaths, water bodies, meadows and woods of Central Park are &copy; OpenStreetMap contributors (ODbL). Terrain heights: AWS Terrain Tiles (USGS 3DEP and other open elevation data), 20 m grid, exaggerated 1.5&times; like the buildings. The New Jersey shore is hand-drawn. All data is embedded, so the page also opens from file://.</p>
   <p class="hint">One navigation mode: see the notes above.</p>
 </aside>
@@ -135,6 +136,7 @@
 
 <script src="sights_data.js"></script>
 <script src="stars_data.js"></script>
+<script src="milkyway_data.js"></script>
 <script src="messier_images.js"></script>
 <script src="messier_photo_urls.js"></script>
 <script type="module">
@@ -226,13 +228,51 @@ const ROADZ = (() => {
   }
   return out;
 })();
+/* In Central Park the roads lie on the terrain surface itself: the smoothed height would bury them in every hill. PARKW is a weight per grid node,
+ * 1 inside the park and in the first ring around it, fading to 0 within 60 m, so that there is no step where a road leaves the park. */
+const PARKW = (() => {
+  if (!TER) return null;
+  const w = TER.nx, h = TER.nu, out = new Float32Array(w * h), inPark = new Uint8Array(w * h);
+  for (const r of DATA.park) for (let j = 0; j < h; j++) {
+    const uu = TER.u0 + j * TER.step, xs = [];
+    for (let a = 0, b = r.length - 2; a < r.length; b = a, a += 2)
+      if ((r[a + 1] > uu) !== (r[b + 1] > uu)) xs.push(r[a] + (uu - r[a + 1]) / (r[b + 1] - r[a + 1]) * (r[b] - r[a]));
+    xs.sort((p, q) => p - q);
+    for (let k = 0; k + 1 < xs.length; k += 2)
+      for (let i = Math.max(0, Math.ceil((xs[k] - TER.x0) / TER.step)), i1 = Math.min(w - 1, Math.floor((xs[k + 1] - TER.x0) / TER.step)); i <= i1; i++) inPark[j * w + i] = 1;
+  }
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    if (!inPark[j * w + i]) continue;
+    for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) {
+      const ii = i + di, jj = j + dj;
+      if (ii < 0 || jj < 0 || ii >= w || jj >= h) continue;
+      const d = Math.max(Math.abs(di), Math.abs(dj)), v = d <= 1 ? 1 : d === 2 ? 0.67 : 0.33, k = jj * w + ii;
+      if (v > out[k]) out[k] = v;
+    }
+  }
+  return out;
+})();
+function parkWeight(x, u) {
+  if (!TER) return 0;
+  const i = Math.round((x * 1000 - TER.x0) / TER.step), j = Math.round((u * 1000 - TER.u0) / TER.step);
+  return i < 0 || j < 0 || i >= TER.nx || j >= TER.nu ? 0 : PARKW[j * TER.nx + i];
+}
+/* height of the drawn terrain mesh (two triangles per cell, unlike the bilinear terrainY) */
+function meshY(x, u) {
+  const fx = (x * 1000 - TER.x0) / TER.step, fu = (u * 1000 - TER.u0) / TER.step;
+  if (fx < 0 || fu < 0 || fx > TER.nx - 1 || fu > TER.nu - 1) return GROUND_Y;
+  const i = Math.min(TER.nx - 2, Math.floor(fx)), j = Math.min(TER.nu - 2, Math.floor(fu)), a = fx - i, b = fu - j, z = TER.z, w = TER.nx, k = j * w + i;
+  const h = a + b <= 1 ? z[k] + a * (z[k + 1] - z[k]) + b * (z[k + w] - z[k]) : z[k + w + 1] + (1 - a) * (z[k + w] - z[k + w + 1]) + (1 - b) * (z[k + 1] - z[k + w + 1]);
+  return GROUND_Y + h / 10 / 100 * VE;
+}
 function roadY(x, u) {
   if (!TER) return GROUND_Y;
   const g = terrainY(x, u), fx = (x * 1000 - TER.x0) / TER.step, fu = (u * 1000 - TER.u0) / TER.step;
   if (fx < 0 || fu < 0 || fx > TER.nx - 1 || fu > TER.nu - 1) return g;
   const i = Math.min(TER.nx - 2, Math.floor(fx)), j = Math.min(TER.nu - 2, Math.floor(fu)), a = fx - i, b = fu - j, r = ROADZ, w = TER.nx, k = j * w + i;
   const sm = GROUND_Y + ((r[k] * (1 - a) + r[k + 1] * a) * (1 - b) + (r[k + w] * (1 - a) + r[k + w + 1] * a) * b) / 10 / 100 * VE, cap = 0.02 * VE;
-  return Math.max(g - cap, Math.min(g + cap, sm));
+  const y = Math.max(g - cap, Math.min(g + cap, sm)), pw = parkWeight(x, u);
+  return pw ? y + pw * (meshY(x, u) - y) : y;
 }
 const ringPts = r => { const o = []; for (let i = 0; i < r.length; i += 2) o.push(new THREE.Vector2(r[i] * DM, r[i + 1] * DM)); return o; };
 
@@ -403,13 +443,20 @@ const streetGroup = [];
       const ax = l[i - 2] * DM, au = l[i - 1] * DM, bx = l[i] * DM, bu = l[i + 1] * DM, L = Math.hypot(bx - ax, bu - au);
       if (L < 1e-6) continue;
       const r = Math.abs(bu - au) / L, h = (0.15 + 0.09 * r * r) / 2, ex = (bx - ax) / L * h, eu = (bu - au) / L * h, nx = -eu, nu = ex;
-      const pieces = Math.max(1, Math.ceil(L / 0.15));                            // pieces of at most 15 m so that the road follows the terrain
+      const park = parkWeight((ax + bx) / 2, (au + bu) / 2) || parkWeight(ax, au) || parkWeight(bx, bu);
+      const pieces = Math.max(1, Math.ceil(L / (park ? 0.05 : 0.15)));             // pieces of at most 15 m (park: 5 m) so that the road follows the terrain
+      const strips = park ? 3 : 1;                                                 // park: split across too, so that the road lies on slopes
       for (let q = 0; q < pieces; q++) {
-        const f0 = q / pieces, f1 = (q + 1) / pieces, b = rp.length / 3, sx = q === 0 ? ex : 0, su = q === 0 ? eu : 0, tx = q === pieces - 1 ? ex : 0, tu = q === pieces - 1 ? eu : 0;
+        const f0 = q / pieces, f1 = (q + 1) / pieces, sx = q === 0 ? ex : 0, su = q === 0 ? eu : 0, tx = q === pieces - 1 ? ex : 0, tu = q === pieces - 1 ? eu : 0;
         const p0x = ax + (bx - ax) * f0 - sx, p0u = au + (bu - au) * f0 - su, p1x = ax + (bx - ax) * f1 + tx, p1u = au + (bu - au) * f1 + tu;
-        { const y0r = roadY(p0x, p0u) + 0.004, y1r = roadY(p1x, p1u) + 0.004;                                          // level across the road, smooth along it
-          rp.push(p0x + nx, y0r, -(p0u + nu), p0x - nx, y0r, -(p0u - nu), p1x - nx, y1r, -(p1u - nu), p1x + nx, y1r, -(p1u + nu)); }
-        ri.push(b, b + 1, b + 2, b, b + 2, b + 3);
+        // outside the park level across the road and smooth along it; inside, every corner on the surface
+        const y0 = roadY(p0x, p0u), y1 = roadY(p1x, p1u);
+        for (let k = 0; k < strips; k++) {
+          const b = rp.length / 3, s0 = 1 - 2 * k / strips, s1 = 1 - 2 * (k + 1) / strips;
+          for (const [x, u, y] of [[p0x + nx * s0, p0u + nu * s0, y0], [p0x + nx * s1, p0u + nu * s1, y0], [p1x + nx * s1, p1u + nu * s1, y1], [p1x + nx * s0, p1u + nu * s0, y1]])
+            rp.push(x, (park ? roadY(x, u) : y) + 0.004, -u);
+          ri.push(b, b + 1, b + 2, b, b + 2, b + 3);
+        }
       }
     }
   }
@@ -776,12 +823,14 @@ const LANDMARKS = [
   { key: 'flatiron_building', name: 'Flatiron Building', lat: 40.74110, lon: -73.98970, heightM: 87, yaw: 0, hx: 0.01, hu: 0.01, procedural: true,   // built in code from the real footprint (decimetres, island frame)
     poly: [1148,50261, 1146,49776, 1150,49757, 1177,49738, 1417,49739, 1432,49753, 1435,49769, 1222,50272, 1197,50292, 1166,50357, 1157,50351, 1157,50279] },
   { key: 'un_headquarters', name: 'United Nations Headquarters', lat: 40.74900, lon: -73.96800, heightM: 154, yaw: 0, hx: 0, hu: 0, procedural: 'un' },
+  { key: 'rockefeller_center', name: 'Rockefeller Center', lat: 40.75870, lon: -73.97870, heightM: 254, yaw: 0, hx: 0, hu: 0, procedural: 'rock' },
   { key: 'st_patricks_cathedral', name: "St. Patrick's Cathedral", lat: 40.75850, lon: -73.97600, heightM: 45.5, yaw: 0, hx: 0.4, hu: 0.62, fitM: 120 },
   { key: 'empire_state_building', name: 'Empire State Building', lat: 40.74844, lon: -73.98566, heightM: 443, yaw: 0, hx: 0.74, hu: 0.44 },
   { key: 'dakota_building', name: 'The Dakota (stylized model)', lat: 40.77785, lon: -73.97614, heightM: 40, yaw: 0, hx: 0.42, hu: 0.5 },
   { key: 'charging_bull', name: 'Charging Bull (Wall Street)', lat: 40.70557, lon: -74.01341, heightM: 3.4, yaw: 0, hx: 0, hu: 0 },
   { key: 'alma_mater_columbia', name: 'Alma Mater (Columbia University)', lat: 40.80808, lon: -73.96205, heightM: 4.6, yaw: 0, hx: 0, hu: 0 },
   { key: 'guggenheim_museum', name: 'Guggenheim Museum', lat: 40.78297, lon: -73.95899, heightM: 58.5, yaw: 0, hx: 0.44, hu: 0.29, fitM: 85 },
+  { key: 'brooklyn_bridge', name: 'Brooklyn Bridge', lat: 40.70609, lon: -73.99691, heightM: 84, yaw: 0, hx: 0, hu: 0, procedural: 'bridge' },
   { key: 'statue_of_liberty', name: 'Statue of Liberty', lat: 40.68920, lon: -74.04450, heightM: 93, yaw: 0, hx: 0.01, hu: 0.01 },
 ];
 /* United Nations Headquarters: real footprints from the building data (decimetres, island frame): Secretariat slab and the low
@@ -790,8 +839,14 @@ const UN_PARTS = {
   sec: { poly: [12781,66896, 12780,66032, 12990,66031, 12991,66895], h: 154 },
   ga: { poly: [12037,68652, 12037,68376, 12079,68376, 12079,68307, 12209,68307, 12255,68043, 12290,67730, 12304,67460, 12300,67145, 12785,67144, 12785,67243, 12991,67243, 12990,66380, 13113,66380, 13113,66365, 13497,66364, 13564,67785, 13443,67785, 13443,67751, 13002,67752, 13003,68599, 13023,68599, 13023,68649], h: 24 },
 };
+/* Rockefeller Center: real footprints (decimetres, island frame): 30 Rockefeller Plaza (254 m) and Radio City Music Hall (35 m). The generic buildings are replaced by buildRock().
+ * Which footprint is which was decided from position, size and height. */
+const ROCK_PARTS = {
+  tower: { poly: [-1755,71921, -1964,71922, -1967,71391, -1767,71390, -1767,71416, -358,71407, -358,71530, -340,71530, -338,71853, -357,71853, -356,71980, -1755,71989], h: 254.4 },
+  hall: { poly: [-1580,72793, -1579,72183, -875,72183, -876,72793], h: 35.1 }
+};
 const SKIP = LANDMARKS.filter(l => l.hx > 0).map(l => { const [x, u] = ll(l.lat, l.lon); return [x, u, l.hx, l.hu, terrainY(x, u) + l.heightM / 100 * VE]; });
-for (const part of Object.values(UN_PARTS)) {                  // centre of mass of each footprint lies inside it: removes exactly that building
+for (const part of [...Object.values(UN_PARTS), ...Object.values(ROCK_PARTS)]) {                  // centre of mass of each footprint lies inside it: removes exactly that building
   let sx = 0, su = 0; const n = part.poly.length / 2;
   for (let i = 0; i < part.poly.length; i += 2) { sx += part.poly[i]; su += part.poly[i + 1]; }
   SKIP.push([sx / n * DM, su / n * DM, 0.01, 0.01, terrainY(sx / n * DM, su / n * DM) + part.h / 100 * VE]);
@@ -1012,7 +1067,7 @@ BLD_MAT.onBeforeCompile = shader => {                       // random windows sw
         float wh1 = h21(wcell + vSeed * 91.7), wh2 = h21(wcell.yx * 1.37 + vSeed * 17.3);
         float wper = mix(4.0, 45.0, wh1);                         // each window toggles on its own 4-45 s rhythm
         float wslot = uFlicker > 0.5 ? floor((uTime + wh2 * wper) / wper) : 0.0;
-        float won = step(h21(wcell + vec2(wslot * 7.13, vSeed * 53.1)), 0.42);
+        float won = step(h21(wcell + vec2(wslot * 7.13, vSeed * 53.1)), 0.25);   // 25 % of the windows are lit at any moment
         vec4 emissiveColor = texture2D(emissiveMap, vEmissiveMapUv);
         totalEmissiveRadiance *= emissiveColor.rgb * won;
       #endif`);
@@ -1177,6 +1232,184 @@ function buildUN(L) {
   return { target: { pos: content.localToWorld(P(cx, cu, sec.G + sec.H * 0.45)), dist: Math.max(sec.H * 1.8, 0.12) } };
 }
 
+/* ---------------- Rockefeller Center ----------------
+ * 30 Rockefeller Plaza (GE Building) and Radio City Music Hall are built from the real footprints of the building data (see ROCK_PARTS).
+ * Tower: limestone slab with setbacks at both ends, windows from BLD_MAT, vertical piers, lit crown. Radio City: stepped limestone hall with the marquee and
+ * the vertical blade sign. Between the tower and Fifth Avenue: the sunken plaza with the ice rink (skaters), Prometheus, the Christmas tree, flags and the
+ * Channel Gardens (angels). Everything else stays generic. ROCK_FX holds the materials that follow day and night (stepRock). */
+const ROCK_FX = { crown: null, signs: [], tree: null, star: null, angels: null, skaters: null, skaterData: [], rink: null };
+function ccwPts(a) {                                          // flat decimetre list -> counter-clockwise [x, u] list in units
+  const p = []; for (let i = 0; i < a.length; i += 2) p.push([a[i] * DM, a[i + 1] * DM]);
+  let ar = 0; for (let i = 0; i < p.length; i++) { const u = p[i], v = p[(i + 1) % p.length]; ar += u[0] * v[1] - v[0] * u[1]; }
+  return ar < 0 ? p.reverse() : p;
+}
+function clipBox(pts, x0, x1, u0, u1) {                      // Sutherland-Hodgman against an axis-aligned box (the polygon is counter-clockwise)
+  let out = pts;
+  for (const [c, s, b] of [[0, 1, x0], [0, -1, -x1], [1, 1, u0], [1, -1, -u1]]) {
+    const inp = out; out = [];
+    for (let i = 0; i < inp.length; i++) {
+      const a = inp[i], p = inp[(i + 1) % inp.length], da = s * a[c] - b, dp = s * p[c] - b;
+      if (da >= 0) out.push(a);
+      if ((da >= 0) !== (dp >= 0)) { const t = da / (da - dp); out.push([a[0] + (p[0] - a[0]) * t, a[1] + (p[1] - a[1]) * t]); }
+    }
+    if (out.length < 3) return [];
+  }
+  return out.filter((p, i) => Math.hypot(p[0] - out[(i + 1) % out.length][0], p[1] - out[(i + 1) % out.length][1]) > 1e-5);
+}
+function addSolid(group, q, y0, y1, G0, colr, plainMat) {      // closed prism on the polygon q (as in buildFlatiron): windowed (colr === null, BLD_MAT) or plain colour
+  const n = q.length, pos = [], nor = [], uv = [], col = [], idx = [], seed = [], cc = new THREE.Color(colr === null ? 0xd6cbb0 : colr);
+  const put = (x, y, u, nx, ny, nu, tu, tv) => { pos.push(x, y, -u); nor.push(nx, ny, -nu); uv.push(tu, tv); col.push(cc.r, cc.g, cc.b); seed.push(0.37); return pos.length / 3 - 1; };
+  let run = 0;
+  for (let i = 0; i < n; i++) {
+    const k = (i + 1) % n, dx = q[k][0] - q[i][0], du = q[k][1] - q[i][1], len = Math.hypot(dx, du);
+    if (len < 1e-6) continue;
+    const nx = du / len, nu = -dx / len, ua = run, ub = run + len * 100 / TILE_M; run = ub;
+    const tv0 = (y0 - G0) * 100 / TILE_M, tv1 = (y1 - G0) * 100 / TILE_M;
+    const a = put(q[i][0], y0, q[i][1], nx, 0, nu, ua, tv0), c = put(q[k][0], y0, q[k][1], nx, 0, nu, ub, tv0);
+    const e = put(q[k][0], y1, q[k][1], nx, 0, nu, ub, tv1), f = put(q[i][0], y1, q[i][1], nx, 0, nu, ua, tv1);
+    idx.push(a, c, e, a, e, f);
+  }
+  const tris = THREE.ShapeUtils.triangulateShape(q.map(p => new THREE.Vector2(p[0], p[1])), []), top = pos.length / 3, bot = top + n;
+  for (let i = 0; i < n; i++) put(q[i][0], y1, q[i][1], 0, 1, 0, 0.02, 0.02);
+  for (let i = 0; i < n; i++) put(q[i][0], y0, q[i][1], 0, -1, 0, 0.02, 0.02);
+  for (const t of tris) { idx.push(top + t[0], top + t[1], top + t[2]); idx.push(bot + t[0], bot + t[2], bot + t[1]); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('aSeed', new THREE.Float32BufferAttribute(seed, 1)); g.setIndex(idx); g.computeBoundingSphere();
+  const m = new THREE.Mesh(g, colr === null ? BLD_MAT : plainMat); m.castShadow = true; m.receiveShadow = true; group.add(m);
+}
+function colBox(w, h, d, x, y, z, hex) {                      // coloured box (vertex colours), centre (x, y, z) in scene axes
+  const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z), c = new THREE.Color(hex), n = g.attributes.position.count, ca = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { ca[i * 3] = c.r; ca[i * 3 + 1] = c.g; ca[i * 3 + 2] = c.b; }
+  g.setAttribute('color', new THREE.BufferAttribute(ca, 3)); return g;
+}
+function labelTex(w, h, draw) {
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+function buildRock(L) {
+  const group = new THREE.Group(), plain = new THREE.MeshStandardMaterial({ roughness: 0.85, vertexColors: true, side: THREE.DoubleSide });
+  const fin = new THREE.MeshStandardMaterial({ color: 0xe6dfcf, roughness: 0.8 });
+  const finGeos = [];                                           // vertical piers: merged into one mesh
+  const addFins = (x0, x1, u0, u1, ya, yb, step, w, d) => {
+    for (let x = x0 + step / 2; x < x1 - step / 4; x += step) for (const u of [u0, u1]) finGeos.push(new THREE.BoxGeometry(w, yb - ya, d).translate(x, (ya + yb) / 2, -u));
+  };
+  // ---- 30 Rockefeller Plaza
+  const tp = ccwPts(ROCK_PARTS.tower.poly), G = Math.min(...tp.map(p => terrainY(p[0], p[1]))), H = ROCK_PARTS.tower.h / 100 * VE;
+  const U0 = 71.390, U1 = 71.989;
+  const tiers = [                                               // [from, to (fractions of H), x from, x to, inset in u, colour (null = windows)]
+    [0.00, 0.16, -1.967, -0.338, 0.00, null], [0.16, 0.34, -1.930, -0.420, 0.00, null], [0.34, 0.52, -1.830, -0.500, 0.00, null],
+    [0.52, 0.70, -1.720, -0.600, 0.03, null], [0.70, 0.84, -1.610, -0.700, 0.06, null], [0.84, 0.95, -1.500, -0.800, 0.09, null],
+    [0.95, 1.00, -1.380, -0.920, 0.12, 0xe4ddc9]];
+  let top = null;
+  for (const [f0, f1, xa, xb, ins, colr] of tiers) {
+    const q = f0 === 0 ? tp : clipBox(tp, xa, xb, U0 + ins, U1 - ins);
+    if (q.length < 3) continue;
+    addSolid(group, q, G + H * f0, G + H * f1, G, colr, plain);
+    if (f0 > 0 && colr === null) addFins(xa, xb, U0 + ins, U1 - ins, G + H * f0, G + H * f1, 0.036, 0.009, 0.007);
+    top = { xa, xb, ins, y: G + H * f1 };
+  }
+  { const T = top, band = 0.012;                               // lit crown: a thin glowing frame on the roof edge and a mast
+    ROCK_FX.crown = new THREE.MeshBasicMaterial({ color: 0xffe8b0, toneMapped: false });
+    const xa = T.xa, xb = T.xb, ua = U0 + T.ins, ub = U1 - T.ins, y = T.y;
+    for (const [w, d, cx, cu] of [[xb - xa, 0.006, (xa + xb) / 2, ua], [xb - xa, 0.006, (xa + xb) / 2, ub], [0.006, ub - ua, xa, (ua + ub) / 2], [0.006, ub - ua, xb, (ua + ub) / 2]]) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, band, d), ROCK_FX.crown); m.position.set(cx, y - band / 2 - 0.004, -cu); group.add(m); }
+    const mast = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.25, 0.008), new THREE.MeshStandardMaterial({ color: 0xb9bdc0, roughness: 0.6 }));
+    mast.position.set((xa + xb) / 2, y + 0.125, -(ua + ub) / 2); group.add(mast); }
+  COLL.add(Float32Array.from(tp, p => p[0]), Float32Array.from(tp, p => p[1]), tp.length, G + H);
+  // ---- Radio City Music Hall (6th Avenue side of the block between 50th and 51st Street)
+  const hp = ccwPts(ROCK_PARTS.hall.poly), HG = Math.min(...hp.map(p => terrainY(p[0], p[1]))), HH = ROCK_PARTS.hall.h / 100 * VE;
+  const hx0 = Math.min(...hp.map(p => p[0])), hx1 = Math.max(...hp.map(p => p[0])), hu0 = Math.min(...hp.map(p => p[1])), hu1 = Math.max(...hp.map(p => p[1]));
+  for (const [f0, f1, ins, colr] of [[0, 0.58, 0, 0xd8c6a0], [0.58, 0.82, 0.025, 0xcbb88f], [0.82, 1.0, 0.05, 0xbfae88]]) {
+    const q = ins ? clipBox(hp, hx0 + ins, hx1 - ins, hu0 + ins, hu1 - ins) : hp;
+    addSolid(group, q, HG + HH * f0, HG + HH * f1, HG, colr, plain);
+  }
+  addFins(hx0, hx1, hu0, hu1, HG, HG + HH * 0.58, 0.042, 0.010, 0.007);
+  COLL.add(Float32Array.from(hp, p => p[0]), Float32Array.from(hp, p => p[1]), hp.length, HG + HH);
+  const mqTex = labelTex(512, 64, (g, w, h) => {                 // marquee: gold plate with bulbs
+    g.fillStyle = '#7a1f12'; g.fillRect(0, 0, w, h); g.fillStyle = '#f4c66a'; g.fillRect(6, 6, w - 12, h - 12);
+    g.fillStyle = '#7a1f12'; g.font = '700 30px system-ui, Helvetica, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('RADIO CITY MUSIC HALL', w / 2, h / 2 + 2);
+    g.fillStyle = '#fff6d0'; for (let x = 10; x < w; x += 16) { g.fillRect(x, 1, 6, 4); g.fillRect(x, h - 5, 6, 4); } });
+  const bladeTex = labelTex(64, 512, (g, w, h) => {              // vertical blade sign
+    g.fillStyle = '#b3201a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ffe9a8'; g.lineWidth = 4; g.strokeRect(4, 4, w - 8, h - 8);
+    g.fillStyle = '#fff3c4'; g.font = '700 38px system-ui, Helvetica, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    'RADIOCITY'.split('').forEach((c, i) => g.fillText(c, w / 2, 40 + i * 48 + (i > 4 ? 14 : 0))); });
+  const mqMat = new THREE.MeshBasicMaterial({ map: mqTex, toneMapped: false }), blMat = new THREE.MeshBasicMaterial({ map: bladeTex, toneMapped: false });
+  ROCK_FX.signs.push(mqMat, blMat);
+  { const mq = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.032, 0.025), mqMat); mq.position.set(hx0 + 0.07 + 0.20, HG + 0.16, -(hu0 - 0.010)); group.add(mq);
+    const bl = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.34, 0.012), blMat); bl.position.set(hx0 + 0.020, HG + 0.30, -(hu0 - 0.010)); group.add(bl); }
+  // ---- sunken plaza, rink, Prometheus, tree, flags, Channel Gardens (plaza level = ground at the middle of the plaza)
+  const PU = 71.691, PX0 = -0.131, PX1 = 0.173, yP = terrainY((PX0 + PX1) / 2, PU);
+  const flat = (w, d, x, u, y, color, mat) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat || new THREE.MeshStandardMaterial({ color, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+    m.rotation.x = -Math.PI / 2; m.position.set(x, y, -u); m.receiveShadow = true; group.add(m); return m; };
+  flat(PX1 - PX0, 0.396, (PX0 + PX1) / 2, PU, yP + 0.004, 0xb9b6ad);                              // paving between the two pavilions
+  { const ice = new THREE.MeshStandardMaterial({ color: 0xd2e8f4, roughness: 0.12, metalness: 0.25, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
+    ROCK_FX.rink = ice; const rx0 = -0.105, rx1 = 0.165, ru0 = PU - 0.085, ru1 = PU + 0.085;
+    flat(rx1 - rx0, ru1 - ru0, (rx0 + rx1) / 2, PU, yP + 0.007, 0, ice);
+    for (const [w, d, cx, cu] of [[rx1 - rx0 + 0.01, 0.005, (rx0 + rx1) / 2, ru0 - 0.0025], [rx1 - rx0 + 0.01, 0.005, (rx0 + rx1) / 2, ru1 + 0.0025], [0.005, ru1 - ru0, rx0 - 0.0025, PU], [0.005, ru1 - ru0, rx1 + 0.0025, PU]]) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.012, d), new THREE.MeshStandardMaterial({ color: 0x8e9aa3, roughness: 0.7 })); m.position.set(cx, yP + 0.010, -cu); group.add(m); }
+    const sk = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.0035, 0.010, 2, 5), new THREE.MeshStandardMaterial({ roughness: 0.8 }), 70); sk.frustumCulled = false;
+    for (let i = 0; i < 70; i++) {
+      const lane = i % 3, a = (i * 0.37) % 1;
+      ROCK_FX.skaterData.push({ a, v: 0.55 + 0.25 * ((i * 7) % 5) / 5, lane, cx: (rx0 + rx1) / 2, cu: PU, ax: (rx1 - rx0) / 2 - 0.012 - lane * 0.014, au: (ru1 - ru0) / 2 - 0.012 - lane * 0.014 });
+      sk.setColorAt(i, new THREE.Color().setHSL((i * 0.137) % 1, 0.7, 0.5));
+    }
+    ROCK_FX.skaters = sk; ROCK_FX.skY = yP + 0.007 + 0.0085; group.add(sk); }
+  { const basin = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 0.008, 20), new THREE.MeshStandardMaterial({ color: 0x4e8bb0, roughness: 0.2 })); basin.position.set(-0.150, yP + 0.006, -PU); group.add(basin);
+    const gold = new THREE.MeshStandardMaterial({ color: 0xd9b13c, roughness: 0.3, metalness: 0.85, emissive: 0x4a3606, emissiveIntensity: 0.4 });
+    const ped = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.022 * VE, 0.014), new THREE.MeshStandardMaterial({ color: 0x4a4f55, roughness: 0.8 })); ped.position.set(-0.150, yP + 0.011 * VE, -PU); group.add(ped);
+    const gy = yP + 0.022 * VE, parts = [[0.009, 0.026, 0.007, 0, 0.020], [0.005, 0.016, 0.005, -0.003, 0.004], [0.005, 0.016, 0.005, 0.003, 0.004], [0.028, 0.004, 0.004, 0, 0.026], [0.006, 0.006, 0.006, 0, 0.037]];
+    for (const [w, h, d, dx, dy] of parts) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h * VE, d), gold); m.position.set(-0.150 + dx, gy + dy * VE, -PU); if (h === 0.004) m.rotation.z = 0.5; group.add(m); } }
+  { const tx = -0.262, ty = terrainY(tx, PU), th = 0.25 * VE, layers = [[0.060, 0.55], [0.048, 0.40], [0.034, 0.40]];   // Christmas tree: three stacked cones, about 25 m
+    const tree = new THREE.Group(); tree.position.set(tx, ty, -PU);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.005, 0.02, 6), new THREE.MeshStandardMaterial({ color: 0x4a3626 })); trunk.position.y = 0.01; tree.add(trunk);
+    layers.forEach(([r, hf], i) => { const h = th * hf, y0 = th * [0.04, 0.34, 0.60][i]; const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 12), new THREE.MeshStandardMaterial({ color: 0x1d5a2c, roughness: 1 })); c.position.y = y0 + h / 2; tree.add(c); });
+    const N = 900, pp = new Float32Array(N * 3), pc = new Float32Array(N * 3), pal = [0xfff1c0, 0xffd35a, 0xff5040, 0x6ec8ff, 0x7dff8a, 0xffffff];
+    const radiusAt = y => { let r = 0; layers.forEach(([r0, hf], k) => { const y0 = th * [0.04, 0.34, 0.60][k], h = th * hf; if (y >= y0 && y <= y0 + h) r = Math.max(r, r0 * (1 - (y - y0) / h)); }); return r; };
+    for (let i = 0; i < N; i++) {                                    // lights on the outer surface of the three stacked cones (just outside it)
+      const y = th * (0.05 + 0.93 * ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1), a = ((Math.sin(i * 78.233) * 24634.6345) % 1 + 1) % 1 * 6.2832, rr = radiusAt(y) * 1.1 + 0.002;
+      pp[i * 3] = Math.cos(a) * rr; pp[i * 3 + 1] = y; pp[i * 3 + 2] = Math.sin(a) * rr;
+      const c = new THREE.Color(pal[i % pal.length]); pc.set([c.r, c.g, c.b], i * 3);
+    }
+    ROCK_FX.tree = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.2, depthWrite: false, toneMapped: false });
+    const bulbs = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.0016, 0), ROCK_FX.tree, N), bm = new THREE.Matrix4(), bc = new THREE.Color();
+    for (let i = 0; i < N; i++) { bm.makeTranslation(pp[i * 3], pp[i * 3 + 1], pp[i * 3 + 2]); bulbs.setMatrixAt(i, bm); bc.setRGB(pc[i * 3], pc[i * 3 + 1], pc[i * 3 + 2]); bulbs.setColorAt(i, bc); }
+    bulbs.frustumCulled = false; tree.add(bulbs);
+    ROCK_FX.star = new THREE.MeshBasicMaterial({ color: 0xffd86a, toneMapped: false });
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.014, 0), ROCK_FX.star); star.scale.set(1, 1.3, 1); star.position.y = th + 0.012; tree.add(star);
+    tree.children.forEach(c => { c.castShadow = true; }); group.add(tree); }
+  { const geos = [], flagCols = [0xd22630, 0x1d4e9c, 0xf2f2f2, 0x1f8a4c, 0xf0b400, 0x111111, 0xe8731a, 0x7b2f8e, 0x00a0b0];
+    const pole = (x, u, i) => { const y = terrainY(x, u), h = 0.12 * VE; geos.push(colBox(0.0022, h, 0.0022, x, y + h / 2, -u, 0xc8ccd0), colBox(0.026, 0.016 * VE, 0.0012, x + 0.0145, y + h - 0.008 * VE, -u, flagCols[i % flagCols.length])); };
+    let i = 0; for (let x = PX0 + 0.01; x <= PX1 - 0.005; x += 0.036) { pole(x, 71.499 + 0.008, i++); pole(x, 71.895 - 0.008, i++); }
+    for (let x = 0.25; x < 0.83; x += 0.058) { pole(x, 71.604, i++); pole(x, 71.778, i++); }
+    const m = new THREE.Mesh(mergeGeometries(geos), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide })); m.castShadow = true; group.add(m); }
+  { const bed = flat(0.60, 0.150, 0.535, PU, terrainY(0.535, PU) + 0.004, 0x4f7a3d);               // Channel Gardens: planted beds with trumpeting angels
+    const ang = [], am = new THREE.MeshStandardMaterial({ color: 0xf4f1e6, roughness: 0.6, emissive: 0xfff0c0, emissiveIntensity: 0.1 }); ROCK_FX.angels = am;
+    for (let x = 0.28; x < 0.82; x += 0.052) { const y = terrainY(x, PU); ang.push(new THREE.ConeGeometry(0.004, 0.06 * VE, 6).translate(x, y + 0.03 * VE, -PU - 0.012), new THREE.ConeGeometry(0.004, 0.06 * VE, 6).translate(x, y + 0.03 * VE, -PU + 0.012)); }
+    group.add(new THREE.Mesh(mergeGeometries(ang.map(g => g.toNonIndexed())), am)); }
+  group.add(new THREE.Mesh(mergeGeometries(finGeos.map(g => g.index ? g.toNonIndexed() : g)), fin));
+  group.children[group.children.length - 1].castShadow = true;
+  landmarkGroup.add(group);
+  scene.updateMatrixWorld(true);
+  return { target: { pos: content.localToWorld(P(-0.30, PU, G + H * 0.26)), dist: Math.max(H * 0.85, 0.12) } };
+}
+function stepRock(t) {                                         // day / night: lit crown and signs, tree lights, angels, skaters
+  const night = Math.min(1, TRAFFIC_GLOW.value);
+  if (ROCK_FX.crown) ROCK_FX.crown.color.setScalar(0.45 + 1.05 * night);
+  for (const m of ROCK_FX.signs) m.color.setScalar(0.65 + 0.85 * night);
+  if (ROCK_FX.tree) ROCK_FX.tree.opacity = 0.18 + 0.82 * night;
+  if (ROCK_FX.star) ROCK_FX.star.color.setRGB(1, 0.85, 0.42).multiplyScalar(0.7 + 0.8 * night);
+  if (ROCK_FX.angels) ROCK_FX.angels.emissiveIntensity = 0.1 + 0.9 * night;
+  const sk = ROCK_FX.skaters; if (!sk) return;
+  const d = ROCK_FX.dummy || (ROCK_FX.dummy = new THREE.Object3D());
+  ROCK_FX.skaterData.forEach((s, i) => {
+    const a = (s.a + t * 0.03 * s.v * (s.lane % 2 ? -1 : 1)) * Math.PI * 2;
+    d.position.set(s.cx + Math.cos(a) * s.ax, ROCK_FX.skY, -(s.cu + Math.sin(a) * s.au)); d.updateMatrix(); sk.setMatrixAt(i, d.matrix);
+  });
+  sk.instanceMatrix.needsUpdate = true;
+}
+
 /* Flatiron Building: stacked closed prisms on the real footprint (rusticated base, windowed shaft, bracketed cornice, attic).
  * offsets are in units of 100 m (positive = outward), heights are fractions of heightM * VE. */
 function buildFlatiron(L) {
@@ -1229,6 +1462,305 @@ function buildFlatiron(L) {
   scene.updateMatrixWorld(true);
   return { target: { pos: content.localToWorld(P(cx0, cu0, G0 + H * 0.45)), dist: Math.max(H * 1.7, 0.12) } };
 }
+/* ---------------- Staten Island Ferry ----------------
+ * Whitehall Terminal (Manhattan) and St George Terminal (Staten Island) are simple procedural terminals with a slip each (two piers, piles, dolphins, apron).
+ * Their positions are the nearest free stretch of shore in the coarse outline data (the outline has jetties and the land is a 25 m high slab, so the piers
+ * stand at ferry-deck height, 7 m above the water, in front of the cliff). Three double-ended ferries run along a smooth route in the water between the
+ * slips, east of Liberty and Ellis Island and west of Governors Island (checked against the land outlines: at least 130 m clear). Each ferry stops for
+ * 12 s in the slip, then returns; speed ramps up and down at the ends. Windows and lights follow TRAFFIC_GLOW (night). Coordinates are decimetres of the island frame. */
+const FERRY_WH = { x: 4000, nose: 500, dir: -1, bx: 4000, bu: 890, bw: 900, bd: 380 };        // slip centre line, shore edge, direction to the water, terminal building
+const FERRY_SG = { x: -8200, nose: -77540, dir: 1, bx: -8250, bu: -78150, bw: 800, bd: 350 };
+const FERRY_ROUTE_DM = [[-8200, -76915], [-8200, -74500], [-6800, -60000], [-3500, -40000], [-200, -26000], [2200, -14000], [3300, -7000], [4000, -3200], [4000, -125]];
+const FERRY_FX = { windows: null, lights: null, list: [], route: null };
+function ferryRoute() {                                       // Catmull-Rom through the waypoints, with a table of arc lengths
+  const P = FERRY_ROUTE_DM.map(p => [p[0] * DM, p[1] * DM]), q = [P[0], ...P, P[P.length - 1]], pts = [];
+  for (let i = 1; i < q.length - 2; i++) for (let k = 0; k < 24; k++) {
+    const t = k / 24, f = c => 0.5 * ((2 * q[i][c]) + (-q[i - 1][c] + q[i + 1][c]) * t + (2 * q[i - 1][c] - 5 * q[i][c] + 4 * q[i + 1][c] - q[i + 2][c]) * t * t + (-q[i - 1][c] + 3 * q[i][c] - 3 * q[i + 1][c] + q[i + 2][c]) * t * t * t);
+    pts.push([f(0), f(1)]);
+  }
+  pts.push(P[P.length - 1]);
+  const len = [0]; for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  return { pts, len, L: len[len.length - 1], at(s) {                    // position and unit tangent at arc length s
+    s = Math.max(0, Math.min(this.L, s)); let lo = 0, hi = len.length - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (len[m] <= s) lo = m; else hi = m; }
+    const f = (s - len[lo]) / Math.max(1e-9, len[hi] - len[lo]), a = pts[lo], b = pts[hi], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return { x: a[0] + (b[0] - a[0]) * f, u: a[1] + (b[1] - a[1]) * f, tx: (b[0] - a[0]) / d, tu: (b[1] - a[1]) / d };
+  } };
+}
+function buildFerryModel() {                                  // 125 m x 27 m double-ended ferry, bow along +x, waterline at y = 0 (1 unit = 100 m, no vertical exaggeration)
+  const shapeOf = pts => new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1])));
+  const mirror = h => [...h.map(p => [p[0], p[1]]), ...h.slice().reverse().map(p => [p[0], -p[1]])].filter((p, i, a) => i === 0 || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > 1e-6);
+  const prism = (pts, y0, y1, hex) => {                         // plan polygon (x, z) -> vertical prism from y0 to y1, vertex colour hex
+    const g = new THREE.ExtrudeGeometry(shapeOf(pts), { depth: y1 - y0, bevelEnabled: false });
+    g.rotateX(-Math.PI / 2); g.translate(0, y0, 0);
+    const c = new THREE.Color(hex), n = g.attributes.position.count, ca = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { ca[i * 3] = c.r; ca[i * 3 + 1] = c.g; ca[i * 3 + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(ca, 3)); g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g;
+  };
+  const box = (w, h, d, x, y, z, hex) => { const g = colBox(w, h, d, x, y, z, hex); g.deleteAttribute('uv'); return g.toNonIndexed(); };
+  const cyl = (r, h, x, y, z, hex) => { const g = new THREE.CylinderGeometry(r, r, h, 10).translate(x, y, z), c = new THREE.Color(hex), n = g.attributes.position.count, ca = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { ca[i * 3] = c.r; ca[i * 3 + 1] = c.g; ca[i * 3 + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(ca, 3)); g.deleteAttribute('uv'); return g.toNonIndexed(); };
+  const hull = mirror([[-0.625, 0], [-0.585, 0.075], [-0.50, 0.125], [-0.30, 0.135], [0.30, 0.135], [0.50, 0.125], [0.585, 0.075], [0.625, 0]]);
+  const deck1 = mirror([[-0.52, 0.08], [-0.47, 0.115], [0.47, 0.115], [0.52, 0.08]]), deck2 = mirror([[-0.40, 0.07], [-0.36, 0.105], [0.36, 0.105], [0.40, 0.07]]);
+  const body = [
+    prism(hull, -0.035, 0.012, 0x4a2418), prism(hull, 0.012, 0.045, 0xe8731a),                    // dark red boot, orange topsides
+    prism(deck1, 0.045, 0.077, 0xf2f0ea), prism(deck2, 0.077, 0.109, 0xf2f0ea),                    // white passenger decks
+    box(0.94, 0.007, 0.232, 0, 0.0485, 0, 0xe8731a),                                               // orange band under the first deck
+    box(0.10, 0.030, 0.17, 0.34, 0.124, 0, 0xf2f0ea), box(0.10, 0.030, 0.17, -0.34, 0.124, 0, 0xf2f0ea),   // wheelhouses at both ends
+    cyl(0.022, 0.07, 0.10, 0.145, 0, 0xe8731a), cyl(0.022, 0.07, -0.10, 0.145, 0, 0xe8731a), cyl(0.0225, 0.012, 0.10, 0.176, 0, 0x16181a), cyl(0.0225, 0.012, -0.10, 0.176, 0, 0x16181a),
+    box(0.50, 0.006, 0.05, 0, 0.112, 0, 0xcfd3d6),                                                 // roof equipment
+  ];
+  const win = [
+    box(0.88, 0.016, 0.236, 0, 0.061, 0, 0xffffff), box(0.68, 0.016, 0.216, 0, 0.093, 0, 0xffffff),
+    box(0.002, 0.014, 0.15, 0.391, 0.128, 0, 0xffffff), box(0.002, 0.014, 0.15, -0.391, 0.128, 0, 0xffffff), box(0.09, 0.014, 0.172, 0.34, 0.128, 0, 0xffffff), box(0.09, 0.014, 0.172, -0.34, 0.128, 0, 0xffffff)];
+  const lights = [0.391, -0.391].flatMap(x => [box(0.006, 0.006, 0.006, x, 0.150, 0, 0xffffff), box(0.006, 0.006, 0.006, x * 0.97, 0.131, 0.088, 0xff3020), box(0.006, 0.006, 0.006, x * 0.97, 0.131, -0.088, 0x30ff60)]);
+  const wake = new THREE.BufferGeometry();                        // flat V wake behind the stern (bow along +x)
+  wake.setAttribute('position', new THREE.Float32BufferAttribute([-0.60, 0, 0, -2.4, 0, 0.42, -2.4, 0, -0.42], 3));
+  wake.setIndex([0, 1, 2]);
+  return { body: mergeGeometries(body), win: mergeGeometries(win), lights: mergeGeometries(lights), wake };
+}
+function buildTerminals(group) {
+  const steel = new THREE.MeshStandardMaterial({ color: 0x3d4449, roughness: 0.5, metalness: 0.5 }), conc = new THREE.MeshStandardMaterial({ color: 0x7b7f83, roughness: 0.9 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x86aebf, roughness: 0.12, metalness: 0.55, emissive: 0xffd89a, emissiveIntensity: 0 });
+  const roof = new THREE.MeshStandardMaterial({ color: 0xb8bec2, roughness: 0.45, metalness: 0.45 });
+  FERRY_FX.glass = glass;
+  const deckY = WATER_Y + 0.07, targets = [];
+  for (const T of [FERRY_WH, FERRY_SG]) {
+    const cx = T.bx * DM, cu = T.bu * DM, w = T.bw * DM, d = T.bd * DM, sx = T.x * DM, nose = T.nose * DM;
+    const G = Math.min(...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => terrainY(cx + a * w / 2, cu + b * d / 2))), h = 0.13 * VE;
+    const g = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), glass); g.position.set(cx, G + h / 2, -cu); g.castShadow = true; g.receiveShadow = true; group.add(g);
+    const frame = [];                                           // steel: mullions on both long faces, floor plate, roof beams
+    for (let x = cx - w / 2 + 0.03; x < cx + w / 2; x += 0.06) for (const s of [-1, 1]) frame.push(new THREE.BoxGeometry(0.004, h, 0.004).translate(x, G + h / 2, -(cu + s * d / 2)));
+    frame.push(new THREE.BoxGeometry(w + 0.006, 0.006, d + 0.006).translate(cx, G + 0.003, -cu));
+    group.add(new THREE.Mesh(mergeGeometries(frame.map(f => f.toNonIndexed())), steel));
+    const r = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.008, d + 0.05), roof);              // roof tilted up towards the water
+    r.position.set(cx, G + h + 0.012, -cu); r.rotation.x = 0.09 * T.dir; r.castShadow = true; group.add(r);
+    COLL.add(Float32Array.of(cx - w / 2, cx + w / 2, cx + w / 2, cx - w / 2), Float32Array.of(cu - d / 2, cu - d / 2, cu + d / 2, cu + d / 2), 4, G + h + 0.02);
+    // slip: two piers at ferry-deck height with piles, dolphins at the end, and the apron at the shore
+    const len = 1.40, half = 0.175, geos = [], piles = [];
+    for (const s of [-1, 1]) {
+      const px = sx + s * half, u0 = nose - T.dir * 0.10, u1 = nose + T.dir * len;
+      geos.push(new THREE.BoxGeometry(0.04, 0.009, Math.abs(u1 - u0)).translate(px, deckY - 0.0045, -(u0 + u1) / 2));
+      for (let k = 0; k <= 12; k++) { const u = u0 + (u1 - u0) * k / 12; for (const o of [-0.012, 0.012]) piles.push(new THREE.CylinderGeometry(0.0035, 0.0035, deckY - WATER_Y + 0.04, 6).translate(px + o, (deckY + WATER_Y - 0.04) / 2, -u)); }
+      for (const o of [0, 0.014, -0.014]) piles.push(new THREE.CylinderGeometry(0.008, 0.008, 0.10, 8).translate(px + s * 0.02 + (o ? s * 0.012 : 0), WATER_Y + 0.025, -(u1 + T.dir * (0.03 + Math.abs(o) * 2))));
+    }
+    geos.push(new THREE.BoxGeometry(2 * half + 0.04, 0.009, 0.08).translate(sx, deckY - 0.0045, -(nose + T.dir * 0.02)));          // apron between the piers
+    group.add(new THREE.Mesh(mergeGeometries(geos.map(f => f.toNonIndexed())), conc));
+    group.add(new THREE.Mesh(mergeGeometries(piles.map(f => f.toNonIndexed())), new THREE.MeshStandardMaterial({ color: 0x4a3f36, roughness: 1 })));
+    targets.push({ pos: new THREE.Vector3(cx, G + h * 0.5, -cu), T });
+  }
+  return targets;
+}
+const stepFerries = (() => {
+  const group = new THREE.Group(); content.add(group);
+  const route = ferryRoute(); FERRY_FX.route = route;
+  const targets = buildTerminals(group);
+  const M = buildFerryModel();
+  const bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0.1 });
+  const winMat = new THREE.MeshBasicMaterial({ color: 0x1b242d, toneMapped: false }), lightMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  const wakeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.30, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const TT = 360, TP = 12, A = 0.15, L = route.L, VMAX = L / (TT * (1 - A)), CYCLE = 2 * (TT + TP), ferries = [];
+  const posAt = tau => tau < A ? VMAX * TT * tau * tau / (2 * A) : tau > 1 - A ? L - VMAX * TT * (1 - tau) * (1 - tau) / (2 * A) : VMAX * TT * (tau - A / 2);
+  for (let i = 0; i < 3; i++) {
+    const f = new THREE.Group();
+    const b = new THREE.Mesh(M.body, bodyMat), w = new THREE.Mesh(M.win, winMat), l = new THREE.Mesh(M.lights, lightMat), k = new THREE.Mesh(M.wake, wakeMat);
+    k.position.y = 0.002; f.add(b, w, l, k); group.add(f);
+    ferries.push({ f, wake: k, phase: CYCLE * [0, 0.34, 0.67][i] });
+  }
+  FERRY_FX.list = ferries;
+  const night = new THREE.Color(0xffe6a8), day = new THREE.Color(0x1b242d);
+  const api = function (t) {
+    const g = Math.min(1, TRAFFIC_GLOW.value);
+    winMat.color.copy(day).lerp(night, g).multiplyScalar(1 + 0.3 * g); lightMat.color.setScalar(0.35 + 0.65 * g); FERRY_FX.glass.emissiveIntensity = 0.85 * g;
+    for (const fe of ferries) {
+      const c = (t + fe.phase) % CYCLE;                                      // 0..TP docked at St George, then out, docked at Whitehall, then back
+      let s, dir, moving = 0;
+      if (c < TP) { s = 0; dir = 1; }
+      else if (c < TP + TT) { const tau = (c - TP) / TT; s = posAt(tau); dir = 1; moving = Math.min(1, Math.sin(Math.PI * tau) * 4); }
+      else if (c < 2 * TP + TT) { s = L; dir = -1; }
+      else { const tau = (c - 2 * TP - TT) / TT; s = L - posAt(tau); dir = -1; moving = Math.min(1, Math.sin(Math.PI * tau) * 4); }
+      const p = route.at(s), bob = Math.sin(t * 0.8 + fe.phase) * 0.0012 * (0.3 + moving);
+      fe.f.position.set(p.x, WATER_Y + 0.004 + bob, -p.u);
+      fe.f.rotation.y = Math.atan2(p.tu * dir, p.tx * dir);
+      fe.wake.visible = moving > 0.05;
+      fe.f.rotation.z = Math.sin(t * 0.6 + fe.phase * 2) * 0.004 * (0.3 + moving);
+    }
+  };
+  api.targets = targets; api.route = route;
+  return api;
+})();
+{ // menu entry: fly to the Whitehall terminal, looking at the slip and the ferry route
+  const b = document.createElement('button'); b.id = 'sight_staten_island_ferry'; b.textContent = 'Staten Island Ferry (Whitehall)';
+  b.addEventListener('click', () => { scene.updateMatrixWorld(true);
+    flyToSight({ pos: content.localToWorld(new THREE.Vector3(FERRY_WH.x * DM, WATER_Y + 0.12, -(FERRY_WH.nose * DM + FERRY_WH.dir * 0.5))), dist: 0.9 }); });
+  document.getElementById('sightList').appendChild(b);
+}
+/* ---------------- Brooklyn Bridge ----------------
+ * Procedural model from the published main dimensions: main span 486 m, side spans 283 m, granite towers 84 m above water with two pointed
+ * arches each, roadway about 40 m above water, deck 26 m wide with a raised wooden promenade, four main cables, vertical suspenders and the
+ * diagonal stays. Local frame: x along the bridge (towards Brooklyn), z across, origin between the towers. Heights in metres above the sea,
+ * converted by Y() with the vertical exaggeration. The two tower positions were set by hand. */
+const BRIDGE_FX = { lamps: null, lines: [] };               // lines: unlit materials, dimmed at night
+function buildBridge() {
+  const [ax, au] = ll(40.70770, -73.99890), [bx, bu] = ll(40.70447, -73.99492);          // Manhattan tower, Brooklyn tower
+  const half = Math.hypot(bx - ax, bu - au) / 2, mx = (ax + bx) / 2, mu = (au + bu) / 2, dx = (bx - ax) / (2 * half), du = (bu - au) / (2 * half);
+  const group = new THREE.Group();
+  group.position.copy(P(mx, mu, 0));
+  group.rotation.y = Math.atan2(du, dx);
+  const M = 0.01, Y = h => GROUND_Y + h * M * VE, T = half / M, S = T + 283;             // T: tower, S: anchorage (metres from the middle)
+  const ground = s => (terrainY(mx + dx * s * M, mu + du * s * M) - GROUND_Y) / M / VE;
+  const END0 = -S - 380, END1 = S + 300;                                                 // where the approaches meet the streets
+  const deckH = s => {
+    const a = Math.abs(s);
+    if (a <= T) return 36 + 5 * (1 - (s / T) ** 2);
+    if (a <= S) return 36 - 9 * (a - T) / (S - T);
+    const end = s < 0 ? END0 : END1, f = (a - S) / (Math.abs(end) - S);
+    return 27 + (ground(end) + 0.8 - 27) * f;
+  };
+
+  // granite: ashlar courses drawn on a canvas
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+  { const q = cv.getContext('2d'); q.fillStyle = '#b7a387'; q.fillRect(0, 0, 128, 128);
+    for (let j = 0; j < 8; j++) for (let i = -1; i < 4; i++) {
+      const v = Math.floor(rand() * 26) - 13;
+      q.fillStyle = `rgb(${183 + v},${163 + v},${135 + v})`; q.fillRect(i * 32 + (j % 2) * 16 + 1, j * 16 + 1, 30, 14);
+    } }
+  const tex = new THREE.CanvasTexture(cv); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  tex.repeat.set(1 / (16 * M), 1 / (16 * M * VE));
+  const stone = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92 });
+  const trim = new THREE.MeshStandardMaterial({ color: 0xc9b89c, roughness: 0.85 });
+  const road = new THREE.MeshStandardMaterial({ color: 0x3a3c40, roughness: 0.95 });
+  const wood = new THREE.MeshStandardMaterial({ color: 0x9a7650, roughness: 0.9 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x8c7b66, roughness: 0.6, metalness: 0.3 });
+  const cableMat = new THREE.MeshStandardMaterial({ color: 0x55565a, roughness: 0.5, metalness: 0.5 });
+  const add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; group.add(m); return m; };
+  // box in metres: s along, w across, h above the sea
+  const box = (s, w, h, ls, lw, lh, mat) => add(new THREE.BoxGeometry(ls * M, lh * M * VE, lw * M).translate(s * M, Y(h), w * M), mat);
+
+  // ---- towers: one elevation with two pointed arches, extruded along the bridge
+  const base = (WATER_Y - 0.05 - GROUND_Y) / M / VE, roadAt = deckH(T) - 1.5, spring = roadAt + 27, apex = roadAt + 37;
+  const V = (w, h) => [w * M, Y(h)];
+  const shape = new THREE.Shape();
+  shape.moveTo(...V(-21.5, base)); shape.lineTo(...V(21.5, base)); shape.lineTo(...V(19.5, 80)); shape.lineTo(...V(-19.5, 80));
+  for (const c of [-8.2, 8.2]) {
+    const h = new THREE.Path();
+    h.moveTo(...V(c - 5.2, roadAt)); h.lineTo(...V(c + 5.2, roadAt)); h.lineTo(...V(c + 5.2, spring));
+    h.quadraticCurveTo(...V(c + 5.2, apex - 3), ...V(c, apex));
+    h.quadraticCurveTo(...V(c - 5.2, apex - 3), ...V(c - 5.2, spring));
+    shape.holes.push(h);
+  }
+  const DEPTH = 16;
+  for (const s of [-T, T]) {
+    add(new THREE.ExtrudeGeometry(shape, { depth: DEPTH * M, bevelEnabled: false, curveSegments: 10 }).translate(0, 0, -DEPTH * M / 2).rotateY(Math.PI / 2).translate(s * M, 0, 0), stone);
+    for (const w of [-17, 0, 17]) for (const f of [-1, 1]) box(s + f * (DEPTH / 2 + 1), w, (base + 76) / 2, 2.2, w ? 6 : 4.6, 76 - base, stone);   // buttresses
+    box(s, 0, 1, DEPTH + 7, 47, 5, trim);                                                       // footing at the water line
+    box(s, 0, roadAt - 2.5, DEPTH + 5, 44.5, 1.6, trim);                                       // band under the roadway
+    box(s, 0, apex + 5, DEPTH + 5, 42.5, 2, trim);                                             // band above the arches
+    box(s, 0, 81, DEPTH + 4, 41.5, 2, trim); box(s, 0, 83, DEPTH + 6.5, 44, 2, trim); box(s, 0, 84.7, DEPTH + 2, 39.5, 1.4, stone);   // cornice and cap
+    const u = mu + du * s * M, x = mx + dx * s * M;                                            // camera collision: the three piers of the tower
+    for (const w of [-17, 0, 17]) {
+      const q = [[-9, w - 3.5], [9, w - 3.5], [9, w + 3.5], [-9, w + 3.5]];
+      COLL.add(Float32Array.from(q, p => x + (dx * p[0] + du * p[1]) * M), Float32Array.from(q, p => u + (du * p[0] - dx * p[1]) * M), 4, Y(85));
+    }
+  }
+  // anchorages
+  for (const f of [-1, 1]) {
+    const s = f * (S + 14), g = Math.min(ground(s), ground(s - 18), ground(s + 18)) - 1, top = deckH(s) - 1.6;
+    box(s, 0, (g + top) / 2, 36, 36, top - g, stone);
+    box(s, 0, top - 2, 38, 38, 1.6, trim);
+  }
+
+  // ---- deck: roadway, edge girders, trusses, promenade; piers under the approaches
+  const lines = [], rail = [];                                                                 // thin members (LineSegments)
+  const seg = (list, s0, w0, h0, s1, w1, h1) => list.push(s0 * M, Y(h0), w0 * M, s1 * M, Y(h1), w1 * M);
+  const beam = (s0, s1, w, lw, lh, lift, mat) => {                                             // box following the deck between s0 and s1
+    const h0 = deckH(s0) + lift, h1 = deckH(s1) + lift, a = new THREE.Vector3((s0) * M, Y(h0), w * M), b = new THREE.Vector3(s1 * M, Y(h1), w * M);
+    const g = new THREE.BoxGeometry(a.distanceTo(b) + 0.004, lh * M * VE, lw * M);
+    g.rotateZ(Math.atan2(b.y - a.y, b.x - a.x)); g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, w * M);
+    add(g, mat);
+  };
+  const cuts = [END0, -S, -T, T, S, END1];
+  for (let c = 0; c + 1 < cuts.length; c++) {
+    const n = Math.ceil((cuts[c + 1] - cuts[c]) / 16);
+    for (let i = 0; i < n; i++) {
+      const s0 = cuts[c] + (cuts[c + 1] - cuts[c]) * i / n, s1 = cuts[c] + (cuts[c + 1] - cuts[c]) * (i + 1) / n;
+      beam(s0, s1, 0, 26, 1.4, -0.7, road);
+      beam(s0, s1, 0, 5, 0.5, 4.5, wood);                                                      // promenade above the middle
+      for (const w of [-13, -3.2, 3.2, 13]) {
+        beam(s0, s1, w, 0.7, 0.8, 4.2, steel);                                                 // upper chord
+        seg(rail, s0, w, deckH(s0), s0, w, deckH(s0) + 4.2);
+        seg(rail, s0, w, deckH(s0), s1, w, deckH(s1) + 4.2); seg(rail, s0, w, deckH(s0) + 4.2, s1, w, deckH(s1));
+      }
+    }
+  }
+  for (const f of [-1, 1]) {
+    const end = f < 0 ? -END0 : END1;
+    for (let a = S + 60; a < end - 20; a += 36) {
+      const s = f * a, g = ground(s) - 0.5, top = deckH(s) - 1.4;
+      if (top - g > 2) box(s, 0, (g + top) / 2, 4, 24, top - g, stone);
+    }
+  }
+
+  // ---- four main cables, suspenders and stays
+  const TOP = 85, sagAt = s => {                                                               // cable height above the sea at s
+    const a = Math.abs(s);
+    if (a <= T) { const low = deckH(0) + 3; return low + (TOP - low) * (s / T) ** 2; }
+    const f = (a - T) / (S - T), end = deckH(f < 0 ? 0 : Math.sign(s) * S) + 0.5;
+    return TOP + (end - TOP) * f - 8 * f * (1 - f);
+  };
+  const lamps = [];
+  for (const w of [-14.2, -2.4, 2.4, 14.2]) {
+    const pts = [];
+    for (let i = 0; i <= 40; i++) { const s = -S + (S - T) * i / 40; pts.push([s, sagAt(s)]); }
+    for (let i = 1; i <= 80; i++) { const s = -T + 2 * T * i / 80; pts.push([s, sagAt(s)]); }
+    for (let i = 1; i <= 40; i++) { const s = T + (S - T) * i / 40; pts.push([s, sagAt(s)]); }
+    const path = new THREE.CurvePath();
+    for (let i = 1; i < pts.length; i++) path.add(new THREE.LineCurve3(new THREE.Vector3(pts[i - 1][0] * M, Y(pts[i - 1][1]), w * M), new THREE.Vector3(pts[i][0] * M, Y(pts[i][1]), w * M)));
+    add(new THREE.TubeGeometry(path, 640, 0.45 * M, 5, false), cableMat);
+    for (let s = -S + 6; s < S - 3; s += 6) if (Math.abs(Math.abs(s) - T) > 10 && sagAt(s) > deckH(s) + 1) seg(lines, s, w, deckH(s), s, w, sagAt(s));
+    for (const t of [-T, T]) for (const f of [-1, 1]) for (let d = 15; d <= 123; d += 9) seg(lines, t, w, TOP - 3, t + f * d, w, deckH(t + f * d));
+    if (Math.abs(w) > 10) for (let s = -S; s <= S; s += 14) lamps.push(s * M, Y(sagAt(s)) + 0.006, w * M);
+  }
+  const lineMesh = (list, color, opacity) => {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3));
+    const mat = new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity });
+    BRIDGE_FX.lines.push({ mat, day: mat.color.clone() });
+    group.add(new THREE.LineSegments(g, mat));
+  };
+  lineMesh(lines, 0x6d6e72, 0.75); lineMesh(rail, 0x8c7b66, 1);
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lamps, 3));
+  BRIDGE_FX.lamps = new THREE.PointsMaterial({ color: 0xfff0c0, size: 0.022, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  group.add(new THREE.Points(lg, BRIDGE_FX.lamps));                                            // "necklace" lights on the outer cables, at night
+
+  // one mesh per material instead of several hundred single parts
+  const byMat = new Map();
+  for (const m of [...group.children]) if (m.isMesh) { if (!byMat.has(m.material)) byMat.set(m.material, []); byMat.get(m.material).push(m); }
+  for (const [mat, list] of byMat) {
+    const pos = [], nor = [], uv = [];
+    for (const m of list) {
+      const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry;
+      for (const v of g.attributes.position.array) pos.push(v);
+      for (const v of g.attributes.normal.array) nor.push(v);
+      for (const v of g.attributes.uv.array) uv.push(v);
+      group.remove(m); m.geometry.dispose();
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    add(g, mat);
+  }
+  landmarkGroup.add(group);
+  scene.updateMatrixWorld(true);
+  return { target: { pos: content.localToWorld(P(mx, mu, Y(40))), dist: 4.5 } };
+}
+function stepBridge() {
+  if (!BRIDGE_FX.lamps) return;
+  const night = Math.min(1, TRAFFIC_GLOW.value);
+  BRIDGE_FX.lamps.opacity = night;
+  for (const l of BRIDGE_FX.lines) l.mat.color.copy(l.day).multiplyScalar(1 - 0.7 * night);
+}
+
 function b64ToBuf(b) { const bin = atob(b), a = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i); return a.buffer; }
 {
   const loader = new GLTFLoader();
@@ -1241,7 +1773,7 @@ function b64ToBuf(b) { const bin = atob(b), a = new Uint8Array(bin.length); for 
   }
   for (const L of LANDMARKS) {
     if (L.procedural) {                                           // Flatiron: closed solid built from the real footprint, no photo model
-      const { target } = L.procedural === 'un' ? buildUN(L) : buildFlatiron(L);
+      const { target } = L.procedural === 'un' ? buildUN(L) : L.procedural === 'rock' ? buildRock(L) : L.procedural === 'bridge' ? buildBridge() : buildFlatiron(L);
       SIGHT_TARGETS[L.key] = target;
       const btn0 = document.getElementById('sight_' + L.key); if (btn0) btn0.disabled = false;
       continue;
@@ -1575,6 +2107,23 @@ let starMat;
   const pts = new THREE.Points(geo, starMat); pts.frustumCulled = false; starsRoot.add(pts);
 }
 
+/* Milky Way: NASA SVS "Deep Star Maps 2020" (public domain), 1024 x 512 in equatorial coordinates (RA 0 h in the middle, increasing to the left),
+ * slightly blurred so that only the glow and the dark dust lanes remain (the stars come from the star catalogue). A dome inside the star sphere
+ * looks up the colour from the direction in the equatorial frame (starsRoot). It is switched off by the "light pollution" option. */
+let milkyMat = null;
+if (window.MILKYWAY) {
+  const tex = new THREE.TextureLoader().load(window.MILKYWAY);
+  tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter; tex.wrapS = THREE.RepeatWrapping;
+  milkyMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.BackSide,
+    uniforms: { tMW: { value: tex }, uOpacity: { value: 0 } },
+    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform sampler2D tMW; uniform float uOpacity; varying vec3 vP;\n' +
+      'void main(){ vec3 d = normalize(vP); float u = fract(0.5 - atan(d.y, d.x) / 6.2831853), v = asin(clamp(d.z, -1.0, 1.0)) / 3.14159265 + 0.5;\n' +
+      '  gl_FragColor = vec4(texture2D(tMW, vec2(u, v)).rgb * 1.5, uOpacity); }' });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(2980, 96, 48), milkyMat); dome.frustumCulled = false; dome.renderOrder = 0; starsRoot.add(dome);
+}
+
 /* Messier objects: markers sized by true angular size (>= 16 px), coloured by type, with name labels.
  * Most are far too faint to see with the naked eye, so this is a chart overlay; the glow inside a marker follows the real magnitude. */
 const MESSIER_COL = { e: [1.0, 0.82, 0.5], s: [1.0, 0.82, 0.5], i: [1.0, 0.82, 0.5], gc: [1.0, 0.92, 0.6], oc: [0.65, 0.85, 1.0], pn: [0.4, 1.0, 0.85], rn: [0.5, 0.7, 1.0], sfr: [1.0, 0.45, 0.55], snr: [0.9, 0.6, 1.0], pos: [1, 1, 1] };
@@ -1755,6 +2304,7 @@ function applySky() {
   const dayCol = DAY_SKY;
   if (!sky.night) {                                           // stylized day: the original look
     drawSky(...dayCol); scene.fog.color.copy(dayCol[2]);
+    if (milkyMat) milkyMat.uniforms.uOpacity.value = 0;
     starMat.uniforms.uOpacity.value = 0; messierMat.uniforms.uOpacity.value = 0; for (const l of messierLabels) l.material.opacity = 0; moon.visible = false; moonGlow.material.opacity = 0; sunGlow.material.opacity = 0;
     hemi.intensity = 1.4; sun.intensity = 2.9; sun.color.set(0xfff0d8); sun.position.set(-110, 170, 110);
     moonLight.intensity = 0; BLD_MAT.emissiveIntensity = 0; TRAFFIC_GLOW.value = 0; skyInfo.textContent = ''; sky.dayF = 1;
@@ -1780,6 +2330,7 @@ function applySky() {
   // stars: fade in once the Sun is well below the horizon; city light pollution leaves only the brightest
   const starFade = 1 - smooth(-18, -4, sunAlt) * 1;
   starMat.uniforms.uOpacity.value = Math.max(0, Math.min(1, starFade));
+  if (milkyMat) milkyMat.uniforms.uOpacity.value = sky.lightPollution ? 0 : Math.max(0, Math.min(1, starFade)) * (1 - 0.7 * illum * smooth(0, 15, moonAlt));   // a bright Moon washes it out
   starMat.uniforms.uMagLimit.value = sky.lightPollution ? 3.3 : 6.5;
   const mo = sky.messier ? starMat.uniforms.uOpacity.value : 0;
   messierMat.uniforms.uOpacity.value = mo; messierMat.uniforms.uMagLimit.value = sky.lightPollution ? 3.3 : 6.5;
@@ -1848,6 +2399,15 @@ document.getElementById('skyNow').addEventListener('click', () => { sky.userTime
 document.getElementById('skyM1').addEventListener('click', () => setSkyDate(new Date(sky.date.getTime() - 3600000), true));
 document.getElementById('skyP1').addEventListener('click', () => setSkyDate(new Date(sky.date.getTime() + 3600000), true));
 document.getElementById('skyNight').addEventListener('click', () => setSkyDate(nextNight(sky.date), true));
+document.getElementById('skyMoon').addEventListener('click', () => {       // next dark time (Sun below -10 deg) with the Moon more than 12 deg up, then look at it
+  const lstOf = d => (gmstDeg(julian(d)) + LONDEG) * D2R;
+  for (let m = 0; m <= 31 * 24 * 60; m += 20) {
+    const d = new Date(sky.date.getTime() + m * 60000), jd = julian(d), lst = lstOf(d);
+    const mv = eqToWorld(moonEq(jd).ra, moonEq(jd).dec, lst).multiplyScalar(moonEq(jd).distER).sub(new THREE.Vector3(0, 1, 0)).normalize();
+    if (sunAltAt(d) < -10 && mv.y > Math.sin(12 * D2R)) { setSkyDate(d, true); lookUp(); return; }
+  }
+  skyInfo.textContent = 'No dark time with the Moon up within a month.';
+});
 document.getElementById('skySpeed').addEventListener('change', e => { sky.speed = Number(e.target.value); });
 document.getElementById('optFlicker').addEventListener('change', e => { WIN_FLICKER.value = e.target.checked ? 1 : 0; });
 document.getElementById('optMessier').addEventListener('change', e => { sky.messier = e.target.checked; applySky(); });
@@ -1925,6 +2485,9 @@ renderer.setAnimationLoop(() => {
   stepSky(wdt);
   stepTraffic(wdt);
   stepScreens(now / 1000);
+  stepRock(now / 1000);
+  stepBridge();
+  stepFerries(now / 1000);
   skyCamera.quaternion.copy(camera.quaternion);
   if (FISH.on) renderer.setRenderTarget(FISH.rt);
   renderer.clear();

@@ -73,3 +73,10 @@ For Messier objects without an embedded NASA/ESA photo the info window shows a p
 https://www.pro-bw.de/messier/. The rights to these photos belong to the observatory. They are **not** part of this repository: `messier_photo_urls.js`
 (built by `tools/build_messier_urls.py`) only lists their addresses, and the visitor's browser loads each image from the original server when the window
 is opened (without a referrer). The window names the author and links to the page. Without `messier_photo_urls.js` the window shows only the embedded NASA/ESA photos.
+
+## Milky Way
+
+The Milky Way in the night sky is the NASA Scientific Visualization Studio image "Deep Star Maps 2020" (starmap_2020_4k_print.jpg, 1024 x 512, equatorial
+coordinates), https://svs.gsfc.nasa.gov/4851/, credit NASA/Goddard Space Flight Center Scientific Visualization Studio, Gaia DR2: ESA/Gaia/DPAC, Ernie Wright.
+NASA media are not copyrighted. The image was blurred slightly and embedded as `milkyway_data.js`. It is hidden by the "City light pollution" option and
+dimmed by a bright Moon.

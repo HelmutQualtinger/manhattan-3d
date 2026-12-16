@@ -13,9 +13,13 @@ centerlines, ten detailed landmark models, traffic, and an astronomically comput
 - Detailed models of the Empire State Building, One World Trade Center, Chrysler Building, Statue of Liberty,
   St. Patrick's Cathedral, The Dakota (stylized), Charging Bull, Alma Mater (Columbia University) and Guggenheim Museum. They glow yellow
   and can be targeted from the menu.
+- Procedural Rockefeller Center (30 Rock in setback tiers on the real footprint, Radio City Music Hall, sunken plaza with ice rink and skaters,
+  Prometheus, Christmas tree with lights, flags, Channel Gardens) and the Staten Island Ferry: terminals at Whitehall and St. George with slips,
+  and three double-ended ferries sailing between them. Both are simplified models, not photogrammetry.
 - Traffic of about 4,000 vehicles on the street centerlines: yellow cabs, MTA-style buses and private cars (sedan, SUV, hatchback).
   There are no traffic lights or car-following rules, so vehicles can overlap.
 - A night mode with the Sun, Moon (position, parallax and phase), about 5,000 stars and the 110 Messier objects for a chosen New York time.
+- The Milky Way (NASA SVS Deep Star Maps, public domain) in the night sky; the "Moon" button jumps to the next dark time with the Moon up and looks at it.
 - Clicking a Messier object in the night sky opens a window with a description and, for 19 objects, a public-domain NASA/ESA photograph (`messier_images.js`).
   Windows switch on and off at random, and vehicles have headlights.
 
@@ -80,3 +84,7 @@ See [ATTRIBUTION.md](ATTRIBUTION.md). The landmark models are CC BY 4.0 and cred
 ## License
 
 No license has been chosen for the code yet; all rights are reserved until one is added. Third-party assets keep their own licenses.
+
+## Brooklyn Bridge
+
+Procedural model (towers with pointed arches, deck with promenade, anchorages, approaches, main cables, suspenders, diagonal stays, night lights on the cables), built in code from the published main dimensions; vertical exaggeration as for the buildings.

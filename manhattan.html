@@ -972,7 +972,7 @@ const stepScreens = (() => {
   { const q = grid.getContext('2d'); q.fillStyle = 'rgba(0,0,0,0.18)'; for (let y = 0; y < Hh; y += 4) q.fillRect(0, y, W, 1); for (let x = 0; x < W; x += 4) q.fillRect(x, 0, 1, Hh); }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, side: THREE.DoubleSide });
-  const group = new THREE.Group(); content.add(group);
+  const group = new THREE.Group(); content.add(group); const panels = [];
   // choose up to 12 well-spread walls: large, tall and facing the square
   TS_WALLS.sort((p, q) => q.score - p.score);
   const chosen = [];
@@ -991,6 +991,8 @@ const stepScreens = (() => {
     geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
     geo.setIndex([0, 1, 2, 0, 2, 3]);
     const m = new THREE.Mesh(geo, mat); group.add(m);
+    m.userData.panel = { cx: (ax + bx) / 2, cu: (au + bu) / 2, cy: yb + h / 2, nx: w.nx, nu: w.nu, w: Math.hypot(bx - ax, bu - au), h };   // content-local centre, outward normal, size
+    panels.push(m);
   }
   let last = -1;
   const api = function (t) {
@@ -1013,12 +1015,15 @@ const stepScreens = (() => {
     g.drawImage(grid, 0, 0);
     tex.needsUpdate = true;
   };
-  api.group = group; api.count = chosen.length;
+  api.group = group; api.count = chosen.length; api.panels = panels;
   return api;
 })();
 { // menu entry for Times Square
   const b = document.createElement('button'); b.id = 'sight_times_square'; b.textContent = 'Times Square (LED screens)';
-  b.addEventListener('click', () => { scene.updateMatrixWorld(true); const y = terrainY(TS.x, TS.u);
+  b.addEventListener('click', () => {                    // straight view onto the LED panel nearest to the middle of the square
+    const ps = stepScreens.panels.slice().sort((p, q) => Math.hypot(p.userData.panel.cx - TS.x, -p.userData.panel.cu - TS.u) - Math.hypot(q.userData.panel.cx - TS.x, -q.userData.panel.cu - TS.u));
+    for (const m of ps) if (viewPanel(m)) return;
+    scene.updateMatrixWorld(true); const y = terrainY(TS.x, TS.u);
     flyToSight({ pos: content.localToWorld(P(TS.x, TS.u, y + 0.25)), dist: 0.9 }); });
   document.getElementById('sightList').appendChild(b);
 }
@@ -1271,6 +1276,16 @@ function flyToSight(T) {
   }
   flyTo(new THREE.Vector3(target.x, target.y + T.dist, target.z + 0.01), target, 1.8);
 }
+function viewPanel(m) {                                  // fly in front of an LED panel, level with its centre, looking straight at it
+  const p = m.userData.panel; scene.updateMatrixWorld(true);
+  const c = content.localToWorld(new THREE.Vector3(p.cx, p.cy, -p.cu)), n = content.localToWorld(new THREE.Vector3(p.cx + p.nx, p.cy, -(p.cu + p.nu))).sub(c).normalize();
+  const th = Math.tan(camera.fov * Math.PI / 360), d0 = Math.max(p.h / 2 / th, p.w / 2 / (th * camera.aspect)) * 1.1;
+  for (const k of [1, 1.3, 1.7, 2.3]) {
+    const dest = c.clone().addScaledVector(n, d0 * k);
+    if (isFree(dest.x, dest.y, dest.z)) { flyTo(dest, c, 1.8); return true; }
+  }
+  return false;
+}
 function pickPoint(e) {
   const r = renderer.domElement.getBoundingClientRect();
   ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -1284,6 +1299,7 @@ function clickGo(e, closeness) {
     nav.fly = null; nav.aim = { yaw: Math.atan2(-d.x, -d.z), pitch: clampPitch(Math.asin(Math.max(-1, Math.min(1, d.y)))) };
     return;
   }
+  if (hit.object.userData.panel && viewPanel(hit.object)) return;      // an LED panel: look straight at it
   const p = hit.point, toCam = camera.position.clone().sub(p), d0 = toCam.length();
   const dist = Math.max(d0 * closeness, Math.min(d0, closeness < 0.3 ? 0.08 : 0.12));   // double-click gets within about 8 m
   flyTo(p.clone().addScaledVector(toCam.normalize(), dist), p);

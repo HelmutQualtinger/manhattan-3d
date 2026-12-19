@@ -59,7 +59,7 @@
   .fp .skyrow button, .fp .skyrow select, .fp .skyrow input { font: inherit; font-size: 12px; background: rgba(255,255,255,0.08); color: var(--panel-fg); border: 1px solid rgba(255,255,255,0.25); border-radius: 4px; padding: 2px 6px; cursor: pointer; color-scheme: dark; }
   .fp h2 { font-size: 13px; margin: 8px 0 2px; font-weight: 600; }
   #rideHud { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 6; padding: 8px 12px; border-radius: 6px; background: var(--panel-bg); color: var(--panel-fg);
-    font: 13px/1.4 system-ui, sans-serif; backdrop-filter: blur(4px); width: max-content; max-width: min(560px, calc(100vw - 24px)); }
+    font: 13px/1.4 system-ui, sans-serif; backdrop-filter: blur(4px); width: max-content; max-width: min(560px, calc(100vw - 24px)); cursor: move; user-select: none; touch-action: none; }
   #rideHud[hidden] { display: none; }
   #rideHud .rvals { display: grid; grid-template-columns: repeat(7, auto); gap: 0 9px; justify-content: space-between; }
   #rideHud .rvals div { text-align: center; } #rideHud .rvals b { display: block; font-size: 16px; line-height: 1.2; font-variant-numeric: tabular-nums; }
@@ -68,7 +68,7 @@
   #rideHud table { width: auto; min-width: 150px; border-collapse: collapse; margin: 4px auto 0; font-size: 11px; font-variant-numeric: tabular-nums; }
   #rideHud td { padding: 0 3px; white-space: nowrap; } #rideHud td.sp { width: 14px; } #rideHud td.r { text-align: right; } #rideHud i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
   #rideHud .rbtn { margin-top: 5px; display: flex; flex-wrap: wrap; gap: 5px; } #rideHud .rbtn button { white-space: nowrap; padding: 1px 7px; } #rhMsg { flex-basis: 100%; margin-left: 0 !important; line-height: 1.25; }
-  #rideHud button { font: inherit; font-size: 12px; background: rgba(255,255,255,0.08); color: var(--panel-fg); border: 1px solid rgba(255,255,255,0.25); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+  #rideHud button { cursor: pointer; font: inherit; font-size: 12px; background: rgba(255,255,255,0.08); color: var(--panel-fg); border: 1px solid rgba(255,255,255,0.25); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
   #langBtn { position: fixed; right: 82px; top: 24px; width: 40px; height: 28px; z-index: 8; border: 1px solid rgba(255,255,255,0.7); border-radius: 4px; background-size: cover; background-position: center; cursor: pointer; padding: 0; box-shadow: 0 1px 4px rgba(0,0,0,0.4); }
   #langMenu { position: fixed; right: 82px; top: 58px; z-index: 9; display: flex; flex-direction: column; background: rgba(18,24,32,0.94); border-radius: 6px; padding: 4px; min-width: 140px; box-shadow: 0 4px 16px rgba(0,0,0,0.45); }
   #langMenu[hidden] { display: none; }
@@ -234,6 +234,21 @@
     bar.addEventListener('pointerup', () => { if (d) keep(); d = null; });
     bar.addEventListener('pointercancel', () => { d = null; });
   });
+  // ride panel: drag it anywhere (not on the buttons), double click puts it back at the bottom centre; the position is stored
+  (() => {
+    const el = document.getElementById('rideHud'); let d = null;
+    const put = (l, t) => { el.style.transform = 'none'; el.style.bottom = 'auto'; el.style.left = Math.max(0, Math.min(innerWidth - 60, l)) + 'px'; el.style.top = Math.max(0, Math.min(innerHeight - 30, t)) + 'px'; };
+    const P = S.panels.rideHud; if (P && P.free) put(parseFloat(P.left), parseFloat(P.top));
+    el.addEventListener('pointerdown', e => {
+      if (e.target.closest('button') || e.button) return;
+      const r = el.getBoundingClientRect(); put(r.left, r.top); d = { dx: e.clientX - r.left, dy: e.clientY - r.top }; el.style.zIndex = ++z; el.setPointerCapture(e.pointerId);
+    });
+    el.addEventListener('pointermove', e => { if (d) put(e.clientX - d.dx, e.clientY - d.dy); });
+    el.addEventListener('pointerup', () => { if (d) { S.panels.rideHud = { free: true, left: el.style.left, top: el.style.top }; save(); } d = null; });
+    el.addEventListener('pointercancel', () => { d = null; });
+    el.addEventListener('dblclick', e => { if (e.target.closest('button')) return; ['transform', 'bottom', 'left', 'top'].forEach(k => el.style[k] = ''); delete S.panels.rideHud; save(); });
+    window.addEventListener('resize', () => { const r = el.getBoundingClientRect(); if (el.style.top && (r.left > innerWidth - 60 || r.top > innerHeight - 30)) put(innerWidth - r.width - 12, innerHeight - r.height - 12); });
+  })();
   const help = document.getElementById('pHelp');
   document.getElementById('helpBtn').addEventListener('click', () => { help.hidden = !help.hidden; if (!help.hidden) { help.classList.remove('min'); help.querySelector('.fpMin').innerHTML = '&ndash;'; help.style.zIndex = ++z; } });
   help.querySelector('.fpClose').addEventListener('click', () => { help.hidden = true; });
@@ -2756,8 +2771,8 @@ const RIDE = (() => {
 
   /* ---- the yellow lane ---- */
   // the asphalt (road ribbons, 15 m pieces) lies on RY or, where the terrain rises beside the road, 15 cm above the terrain; between its vertices it can sag
-  // by a few cm against the 2 m samples here, so the lane lies 12 cm above that and the riders stand on the lane
-  const laneY = (x, u, yRoad) => Math.max(yRoad, meshY(x, u) + 0.0015) + 0.0012;
+  // by a few cm against the 2 m samples here, so the lane lies 22 cm above that and the riders stand on the lane
+  const laneY = (x, u, yRoad) => Math.max(yRoad, meshY(x, u) + 0.0015) + 0.0022;
   { const pos = new Float32Array((N + 1) * 6), idx = [];
     for (let i = 0; i <= N; i++) {
       const j = Math.min(N, i + 1), k = Math.max(0, i - 1), dx = RX[j] - RX[k], du = RU[j] - RU[k], h = Math.hypot(dx, du) || 1, nx = -du / h * 0.028, nu = dx / h * 0.028, y = RY[i];
@@ -2766,7 +2781,7 @@ const RIDE = (() => {
       if (i < N) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx);
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffd400, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, depthWrite: false }));
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffd400, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8, depthWrite: false }));
     m.renderOrder = 1;                         // after the asphalt, before the riders (2): the lane does not write depth, so it can never cut into wheels
     m.frustumCulled = false; content.add(m);
   }
@@ -3021,7 +3036,7 @@ const RIDE = (() => {
   window.addEventListener('langchange', () => { if (R.on) { $('rhPause').textContent = tr(R.paused ? 'Resume' : 'Pause'); hud(); } });
   $('rdStart').onclick = start; $('rdLog').onclick = $('rhLog').onclick = saveLog; $('rhEnd').onclick = stop; $('rdBt').onclick = btConnect;
   $('rhPause').onclick = () => { R.paused = !R.paused; $('rhPause').textContent = tr(R.paused ? 'Resume' : 'Pause'); if (R.paused && !R.demo) { R.sent = RES_LO; R.lastSend = performance.now(); api('/resistance', { level: RES_LO }).catch(() => {}); } };
-  $('rhCam').onclick = () => { R.cam = (R.cam + 1) % 3; R.camPos = null; };
+  $('rhCam').onclick = () => { R.cam = (R.cam + 1) % 5; R.camPos = null; };
   window.addEventListener('keydown', e => { if (!R.on || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return; if (e.key === 'Escape') stop(); else if (R.demo && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); R.simV = clamp(R.simV + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 5 : 1) / 3.6, 0, 60 / 3.6); } else if (e.key.toLowerCase() === 'p') $('rhPause').onclick(); else if (e.key.toLowerCase() === 'v') $('rhCam').onclick(); });
 
   /* ---- one frame ---- */
@@ -3131,7 +3146,7 @@ const RIDE = (() => {
     }
     R.dashT = (R.dashT || 0) - dt; if (R.dashT <= 0 && !$('pDash').hidden && !$('pDash').classList.contains('min')) { R.dashT = 0.1; DASH.draw(); }
     if (you.s >= LEN && !R.finished) { R.finished = true; $('rhMsg').textContent = `${tr('Finished in')} ${fmtT(R.t)}`; }
-    // camera 0: drone behind the rider, 9 m back and 3.5 m up, swinging +-25 degrees left and right (period 18 s) and following with a lag; 1: high behind; 2: the rider's eyes
+    // camera 0: drone behind the rider, 9 m back and 3.5 m up, swinging +-25 degrees left and right (period 18 s) and following with a lag; 1-3: further back and higher (22, 45, 90 m), 4: the rider's eyes
     const s0 = Math.min(you.s, LEN - 0.01), k = 1 - Math.exp(-dt * 7), ix = clamp(Math.floor(s0 / STEP), 0, N - 1);
     const hA = Math.atan2(-(RU[ix + 1] - RU[ix]), RX[ix + 1] - RX[ix]);                    // heading in the (x, z) plane of the scene
     R.camA = R.camA === null ? hA : R.camA + Math.atan2(Math.sin(hA - R.camA), Math.cos(hA - R.camA)) * (1 - Math.exp(-dt * 2.5));
@@ -3142,14 +3157,16 @@ const RIDE = (() => {
       const a = R.camA + 0.44 * Math.sin(R.sweepT * TAU / 18) * Math.min(1, R.sweepT / 4), D = 0.09;
       tmpPos.set(px - Math.cos(a) * D, 0, pz - Math.sin(a) * D); tmpPos.y = Math.max(py + 0.035, roadY(tmpPos.x, -tmpPos.z) + 0.012);
       tmpLook.set(px + Math.cos(R.camA) * 0.04, py + 0.011, pz + Math.sin(R.camA) * 0.04);
-    } else if (R.cam === 1) {
-      const s1 = Math.max(0, s0 - 22); tmpPos.set(at(RX, s1), at(RY, s1) + 0.08, -at(RU, s1)); tmpLook.set(px, py + 0.01, pz);
+    } else if (R.cam < 4) {                                                    // zoom-out stages 1-3: further back and higher; from stage 2 on the view looks over the rider onto the road ahead
+      const [back, up, ahead] = [[22, 0.08, 0], [45, 0.25, 12], [90, 0.6, 30]][R.cam - 1], s1 = Math.max(0, s0 - back), s2 = Math.min(LEN - 0.01, s0 + ahead);
+      tmpPos.set(at(RX, s1), at(RY, s1) + up, -at(RU, s1)); tmpLook.set(at(RX, s2), at(RY, s2) + 0.01, -at(RU, s2));
     } else {
-      const s1 = Math.min(LEN - 0.01, s0 + 15); tmpPos.set(px, py + 0.0145, pz); tmpLook.set(at(RX, s1), at(RY, s1) + 0.012, -at(RU, s1));
+      const s1 = Math.min(LEN - 0.01, s0 + 15), sb = Math.max(0, s0 - 2); tmpPos.set(at(RX, sb), at(RY, sb) + 0.03, -at(RU, sb));      // 3 m high, 2 m behind: looks over the rider's helmet
+      tmpLook.set(at(RX, s1), at(RY, s1) + 0.012, -at(RU, s1));
     }
     if (!R.camPos) { R.camPos = tmpPos.clone(); R.camLook = tmpLook.clone(); } else { R.camPos.lerp(tmpPos, R.cam === 0 ? 1 - Math.exp(-dt * 9) : k); R.camLook.lerp(tmpLook, k); }
     camera.position.copy(content.localToWorld(R.camPos.clone())); camera.lookAt(content.localToWorld(R.camLook.clone()));
-    camera.near = 0.003; camera.far = 80; camera.updateProjectionMatrix();     // far 8 km: a long range would leave too little depth precision for the lane on the asphalt
+    camera.near = 0.012; camera.far = 60; camera.updateProjectionMatrix();     // near 1.2 m (the chase cameras are further from the riders), far 6 km: a longer range would leave too little depth precision for the lane on the asphalt
     const dir = new THREE.Vector3(); camera.getWorldDirection(dir); nav.yaw = Math.atan2(-dir.x, -dir.z); nav.pitch = Math.asin(clamp(dir.y, -1, 1));
     R.hudT -= dt; if (R.hudT <= 0) { R.hudT = 0.25; hud(); }
   }
@@ -3159,8 +3176,8 @@ const RIDE = (() => {
     $('rhGrade').textContent = (g * 100).toFixed(1); $('rhRes').textContent = R.demo || R.res == null ? '–' : `${R.res}`;
     $('rhDist').textContent = (you.s / 1000).toFixed(2); $('rhTot').textContent = `${tr('of')} ${(LEN / 1000).toFixed(1)} km`; $('rhTime').textContent = fmtT(R.t);
     const order = riders.slice().sort((a, b) => b.s - a.s);
-    const gap = r => { const d = r.s - you.s, sg = d >= 0 ? '+' : '−', t = Math.abs(d) / Math.max(you.v, 1); return `${sg}${Math.abs(d).toFixed(0)} m ${sg}${t.toFixed(1)} s`; };     // distance to you, and the time you would need for it at your speed
-    const cell = n => { const r = order[n]; return r ? `<td>${n + 1}</td><td><i style="background:#${r.col.toString(16).padStart(6, '0')}"></i>${tr(r.name)}</td><td class="r">${r === you ? '' : gap(r)}</td>` : '<td></td><td></td><td></td>'; };
+    const gap = r => { const d = r.s - you.s, sg = d >= 0 ? '+' : '−'; return `${Math.round(r.Pavg)} W` + (r === you ? '' : ` ${sg}${(Math.abs(d) / Math.max(you.v, 1)).toFixed(1)} s`); };     // power (3 s mean) and the time gap to you: the distance divided by your speed
+    const cell = n => { const r = order[n]; return r ? `<td>${n + 1}</td><td><i style="background:#${r.col.toString(16).padStart(6, '0')}"></i>${tr(r.name)}</td><td class="r">${gap(r)}</td>` : '<td></td><td></td><td></td>'; };
     $('rhOrder').innerHTML = [0, 1].map(k => `<tr>${cell(k)}<td class="sp"></td>${cell(k + 2)}<td class="sp"></td>${cell(k + 4)}</tr>`).join('');      // three columns side by side: places 1-2, 3-4 and 5
   }
   if (new URLSearchParams(location.search).has('ride')) setTimeout(start, 1500);

@@ -1596,6 +1596,19 @@ const stepFerries = (() => {
     flyToSight({ pos: content.localToWorld(new THREE.Vector3(FERRY_WH.x * DM, WATER_Y + 0.12, -(FERRY_WH.nose * DM + FERRY_WH.dir * 0.5))), dist: 0.9 }); });
   document.getElementById('sightList').appendChild(b);
 }
+{ // URL switch ?go=empire_state_building (or a part of the name, e.g. go=empire, go=ferry, go=times_square): flies there once the sight is loaded
+  const g = (new URLSearchParams(location.search).get('go') || '').toLowerCase().trim().replace(/[\s-]+/g, '_');
+  const alias = { wtc: 'one_world', freedom_tower: 'one_world', liberty: 'statue_of_liberty', bull: 'charging_bull', columbia: 'alma_mater', un: 'un_headquarters', bridge: 'brooklyn_bridge', rockefeller: 'rockefeller_center', ferry: 'staten_island_ferry', staten_island: 'staten_island_ferry' };
+  if (g) {
+    const want = alias[g] || g; let tries = 0;
+    const iv = setInterval(() => {
+      const bs = [...document.querySelectorAll('#sightList button')];
+      const btn = bs.find(x => x.id.slice(6) === want) || bs.find(x => x.id.includes(want));
+      if (btn && !btn.disabled) { clearInterval(iv); btn.click(); }
+      else if (++tries > 600) clearInterval(iv);               // give up after about 2 minutes
+    }, 200);
+  }
+}
 /* ---------------- Brooklyn Bridge ----------------
  * Procedural model from the published main dimensions: main span 486 m, side spans 283 m, granite towers 84 m above water with two pointed
  * arches each, roadway about 40 m above water, deck 26 m wide with a raised wooden promenade, four main cables, vertical suspenders and the

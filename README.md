@@ -37,7 +37,7 @@ One navigation mode: a first-person camera that moves at any height. Fly low to 
 | Night mode | Panel, "Sky": New York time, speed, light pollution, Messier objects |
 | Night mode by link | `?night=1`, optionally `&time=2026-12-24T22:30` (New York time; `time` alone also switches night mode on) |
 | Fly to a sight by link | `&go=empire_state_building` (or a part of the name: `empire`, `times_square`, `ferry`, `liberty`, `bull`, `rockefeller`, `un`, `wtc`); e.g. `manhattan.html?night=1&go=empire` |
-| Ergometer ride | Panel, "Ergometer ride": one-way ride on a yellow lane from the Whitehall ferry terminal to the northern tip of Manhattan (Inwood, 23 km); `&ride=1` starts it on load, `&ride=sim` starts it straight in simulation mode (no ergometer, arrow keys set the speed) (demo unless an ergometer answers) |
+| Ergometer ride | Panel, "Ergometer ride": one-way ride on a yellow lane from the Whitehall ferry terminal to the Inwood Hill Nature Center at the northern tip of Manhattan (22 km); `&ride=1` starts it on load, `&ride=sim` starts it straight in simulation mode (no ergometer, arrow keys set the speed) (demo unless an ergometer answers) |
 
 Buildings block the camera below their roofs, and the street is the floor.
 
@@ -93,7 +93,7 @@ Procedural model (towers with pointed arches, deck with promenade, anchorages, a
 
 ## Ergometer ride
 
-A one-way ride from the Whitehall ferry terminal to the northern tip of Manhattan (Broadway near 225th Street, Inwood; about 23 km, route from `tools/build_route.py`: shortest way over the street centrelines with a penalty for turns and for leaving the straight line start-end (keeps it off the shore highways, so it runs up Fifth Avenue), streets whose lane would touch a building footprint are left out, the start is on the street outside the terminal, corners rounded, drawn as a yellow lane).
+A one-way ride from the Whitehall ferry terminal to the Inwood Hill Nature Center (Indian Road, Inwood Hill Park, northern tip of Manhattan; about 22 km, route from `tools/build_route.py`: shortest way over the street centrelines with a penalty for turns and for leaving the straight line start-end (keeps it off the shore highways, so it runs up Fifth Avenue), streets whose lane would touch a building footprint are left out, the start is on the street outside the terminal, corners rounded, drawn as a yellow lane).
 
 - **Speed from the ergometer:** the speed follows from the measured power with the physics of the roma project: `P * 0.97 = (0.006 * m * g * cos + m * g * sin + 0.5 * 1.2 * 0.38 * v^2) * v`, with the weight of rider and bike (default 88 kg) and the real gradient of the road (terrain without the 1.5 times vertical exaggeration).
 - **Connect:** *Connect ergometer (Bluetooth)* pairs a Christopeit AX 4000 directly (Web Bluetooth, FTMS; Chrome, Edge or Brave, also on GitHub Pages). Alternatively serve the page from the ergometer server (`uv run ergometer.py --panel --site <this folder>`, then open `http://127.0.0.1:8050/site/manhattan.html?ride=1`). The ergometer accepts only one connection. Without an ergometer the ride is a simulation: the Up/Down arrow keys set the speed (1 km/h per press, 5 with Shift, start at 25 km/h) and the power is calculated from it.

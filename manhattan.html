@@ -2807,7 +2807,7 @@ const RIDE = (() => {
   async function start() {
     if (R.on) return;
     PHYS.m = clamp(+$('rdWeight').value || 88, 30, 200); R.refP = clamp(+$('rdPower').value || 150, 30, 500); R.spread = clamp((+$('rdSpread').value || 0) / 100, 0, 0.4);
-    riders.forEach((r, i) => { Object.assign(r, { s: 0, v: 0, P: 0, Pavg: 0, phi: 0, z: i ? clamp(gauss(), -2, 2) : 0, ph: [Math.random() * TAU, Math.random() * TAU], per: [40 + Math.random() * 40, 90 + Math.random() * 60] }); });
+    riders.forEach((r, i) => { Object.assign(r, { qInit: false, s: 0, v: 0, P: 0, Pavg: 0, phi: 0, z: i ? clamp(gauss(), -2, 2) : 0, ph: [Math.random() * TAU, Math.random() * TAU], per: [40 + Math.random() * 40, 90 + Math.random() * 60] }); });
     Object.assign(R, { camA: null, sweepT: 0, on: true, paused: false, started: false, finished: false, t: 0, power: 0, cad: 0, res: null, hr: 0, sent: null, lastSend: 0, camPos: null, camLook: null, seen: performance.now(), demo: true });
     $('rdState').textContent = ''; bikes.visible = true; TRAFFIC_AVOID.on = true; $('rideHud').hidden = false; $('rhPause').textContent = 'Pause'; $('rhMsg').textContent = '';
     try { if (forceSim) throw 0; const d = await api('/data?since=999999999'); R.next = d.next; R.demo = false; R.started = false; }       // an ergometer (paired, or the server) answers: live mode
@@ -2840,12 +2840,15 @@ const RIDE = (() => {
     }
     r.s += r.v * dt;
   }
-  function place(r) {                                                         // position and attitude of one rider on the route, lane offset to the right
-    const s = Math.min(r.s, LEN - 0.01), i = clamp(Math.floor(s / STEP), 0, N - 1), j = Math.min(N, i + 1);
-    const dx = RX[j] - RX[i], du = RU[j] - RU[i], dy = RY[j] - RY[i], h = Math.hypot(dx, du) || 1, tx = dx / h, tu = du / h;
+  const qT = new THREE.Quaternion();
+  function place(r, dt = 1) {                                                 // position and attitude of one rider on the route, lane offset to the right
+    const s = Math.min(r.s, LEN - 0.01), W = 6;                               // heading from a +-6 m window and smoothed over time: no twitching at corners
+    const s0 = Math.max(0, s - W), s1 = Math.min(LEN - 0.01, s + W);
+    const dx = at(RX, s1) - at(RX, s0), du = at(RU, s1) - at(RU, s0), dy = at(RY, s1) - at(RY, s0), h = Math.hypot(dx, du) || 1, tx = dx / h, tu = du / h;
     fwd.set(dx, dy, -du).normalize(); rgt.set(tu, 0, tx);                      // right of the direction of travel (scene x, z = -u)
     up.crossVectors(rgt, fwd).normalize(); rgt.crossVectors(fwd, up);
-    mA.makeBasis(fwd, up, rgt); r.bike.g.quaternion.setFromRotationMatrix(mA);
+    mA.makeBasis(fwd, up, rgt); qT.setFromRotationMatrix(mA);
+    if (r.qInit) r.bike.g.quaternion.slerp(qT, 1 - Math.exp(-dt * 10)); else { r.bike.g.quaternion.copy(qT); r.qInit = true; }
     const gx = at(RX, s) + tu * r.lane * 0.01, gu = at(RU, s) - tx * r.lane * 0.01;
     r.bike.g.position.set(gx, laneY(gx, gu, at(RY, s)) + 0.0001, -gu);   // on the yellow lane (which lies on the asphalt)
   }
@@ -2870,7 +2873,7 @@ const RIDE = (() => {
         if (r.v > 0.2 || i === 0 && live) r.phi += cad / 60 * TAU * sim;
         for (const w of r.bike.wheels) w.rotation.z -= r.v * sim / 0.34;
       }
-      r.Pavg += (r.P - r.Pavg) * (1 - Math.exp(-dt / 3)); poseBike(r.bike, r.phi); place(r); TRAFFIC_AVOID.xs[i] = r.bike.g.position.x; TRAFFIC_AVOID.us[i] = -r.bike.g.position.z;
+      r.Pavg += (r.P - r.Pavg) * (1 - Math.exp(-dt / 3)); poseBike(r.bike, r.phi); place(r, dt); TRAFFIC_AVOID.xs[i] = r.bike.g.position.x; TRAFFIC_AVOID.us[i] = -r.bike.g.position.z;
     });
     if (you.s >= LEN && !R.finished) { R.finished = true; $('rhMsg').textContent = `Finished in ${fmtT(R.t)}`; }
     // camera 0: drone behind the rider, 9 m back and 3.5 m up, swinging +-25 degrees left and right (period 18 s) and following with a lag; 1: high behind; 2: the rider's eyes

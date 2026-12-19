@@ -27,29 +27,37 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: #b9d3e6;
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
   canvas { display: block; }
-  #panel {
-    position: fixed; top: 12px; left: 12px; max-width: 290px; padding: 12px 14px;
-    background: var(--panel-bg); color: var(--panel-fg); border-radius: 6px;
-    font-size: 13px; line-height: 1.45; backdrop-filter: blur(4px);
-    max-height: calc(100vh - 24px); overflow-y: auto; overscroll-behavior: contain;
-    scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.35) transparent;
-  }
-  #panel h1 { font-size: 15px; margin: 0 0 6px; font-weight: 600; }
-  #panel p { margin: 0 0 8px; color: var(--panel-muted); }
-  #panel fieldset { border: 0; margin: 0; padding: 0; }
-  #panel label { display: flex; align-items: center; gap: 8px; padding: 2px 0; cursor: pointer; }
-  #panel input { accent-color: var(--accent); }
-  #panel .hint { margin: 8px 0 0; font-size: 12px; }
-  #panel .sights { display: grid; gap: 3px; margin: 4px 0 8px; }
-  #panel .sights button {
+  #dock { position: fixed; top: 12px; left: 12px; width: 290px; z-index: 5; display: flex; flex-direction: column; gap: 8px; max-height: calc(100vh - 24px); overflow-y: auto; pointer-events: none; scrollbar-width: none; }
+  .fp { pointer-events: auto; width: 290px; background: var(--panel-bg); color: var(--panel-fg); border-radius: 6px; font-size: 13px; line-height: 1.45; backdrop-filter: blur(4px); }
+  .fp.free { position: fixed; z-index: 7; }
+  .fpBar { display: flex; align-items: center; gap: 8px; padding: 5px 6px 5px 12px; cursor: move; user-select: none; touch-action: none; border-bottom: 1px solid rgba(255,255,255,0.15); font-weight: 600; font-size: 13px; }
+  .fpBar span { flex: 1; }
+  .fpMin { font: inherit; color: inherit; background: rgba(255,255,255,0.12); border: 0; border-radius: 4px; width: 24px; height: 22px; cursor: pointer; line-height: 1; }
+  .fpMin:hover { background: rgba(255,255,255,0.25); }
+  .fpBody { padding: 10px 14px 12px; max-height: calc(100vh - 90px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.35) transparent; }
+  .fp.min .fpBody { display: none; } .fp.min .fpBar { border-bottom: 0; }
+  #pDash { position: fixed; right: 12px; top: 84px; width: auto; z-index: 6; }
+  #pDash.free { right: auto; }
+  #pDash.min .fpBody { display: none; }
+  #pDash .fpBody { display: grid; grid-template-columns: 270px 110px; gap: 8px; padding: 8px; }
+  #pDash canvas { display: block; background: rgba(0,0,0,0.25); border-radius: 4px; }
+  #pDash .col { display: flex; flex-direction: column; gap: 8px; }
+  .fp h1 { font-size: 15px; margin: 0 0 6px; font-weight: 600; }
+  .fp p { margin: 0 0 8px; color: var(--panel-muted); }
+  .fp fieldset { border: 0; margin: 0; padding: 0; }
+  .fp label { display: flex; align-items: center; gap: 8px; padding: 2px 0; cursor: pointer; }
+  .fp input { accent-color: var(--accent); }
+  .fp .hint { margin: 8px 0 0; font-size: 12px; }
+  .fp .sights { display: grid; gap: 3px; margin: 4px 0 8px; }
+  .fp .sights button {
     text-align: left; font: inherit; color: var(--panel-fg); background: rgba(255, 214, 120, 0.10);
     border: 1px solid rgba(255, 214, 120, 0.35); border-radius: 4px; padding: 3px 8px; cursor: pointer;
   }
-  #panel .sights button:hover:not(:disabled) { background: rgba(255, 214, 120, 0.25); }
-  #panel .sights button:disabled { opacity: 0.45; cursor: default; }
-  #panel .skyrow { display: flex; gap: 4px; align-items: center; margin: 3px 0; flex-wrap: wrap; }
-  #panel .skyrow button, #panel .skyrow select, #panel .skyrow input { font: inherit; font-size: 12px; background: rgba(255,255,255,0.08); color: var(--panel-fg); border: 1px solid rgba(255,255,255,0.25); border-radius: 4px; padding: 2px 6px; cursor: pointer; color-scheme: dark; }
-  #panel h2 { font-size: 13px; margin: 8px 0 2px; font-weight: 600; }
+  .fp .sights button:hover:not(:disabled) { background: rgba(255, 214, 120, 0.25); }
+  .fp .sights button:disabled { opacity: 0.45; cursor: default; }
+  .fp .skyrow { display: flex; gap: 4px; align-items: center; margin: 3px 0; flex-wrap: wrap; }
+  .fp .skyrow button, .fp .skyrow select, .fp .skyrow input { font: inherit; font-size: 12px; background: rgba(255,255,255,0.08); color: var(--panel-fg); border: 1px solid rgba(255,255,255,0.25); border-radius: 4px; padding: 2px 6px; cursor: pointer; color-scheme: dark; }
+  .fp h2 { font-size: 13px; margin: 8px 0 2px; font-weight: 600; }
   #rideHud { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 6; padding: 8px 12px; border-radius: 6px; background: var(--panel-bg); color: var(--panel-fg);
     font: 13px/1.4 system-ui, sans-serif; backdrop-filter: blur(4px); min-width: 420px; max-width: calc(100vw - 24px); }
   #rideHud[hidden] { display: none; }
@@ -60,6 +68,12 @@
   #rideHud td { padding: 1px 6px; } #rideHud td.r { text-align: right; } #rideHud i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
   #rideHud .rbtn { margin-top: 6px; display: flex; gap: 6px; }
   #rideHud button { font: inherit; font-size: 12px; background: rgba(255,255,255,0.08); color: var(--panel-fg); border: 1px solid rgba(255,255,255,0.25); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+  #langBtn { position: fixed; right: 82px; top: 24px; width: 40px; height: 28px; z-index: 8; border: 1px solid rgba(255,255,255,0.7); border-radius: 4px; background-size: cover; background-position: center; cursor: pointer; padding: 0; box-shadow: 0 1px 4px rgba(0,0,0,0.4); }
+  #langMenu { position: fixed; right: 82px; top: 58px; z-index: 9; display: flex; flex-direction: column; background: rgba(18,24,32,0.94); border-radius: 6px; padding: 4px; min-width: 140px; box-shadow: 0 4px 16px rgba(0,0,0,0.45); }
+  #langMenu[hidden] { display: none; }
+  #langMenu button { display: flex; align-items: center; gap: 10px; font: inherit; font-size: 13px; color: var(--panel-fg); background: none; border: 0; border-radius: 4px; padding: 5px 8px; cursor: pointer; text-align: left; }
+  #langMenu button:hover, #langMenu button.on { background: rgba(255,255,255,0.14); }
+  #langMenu i { display: inline-block; width: 24px; height: 16px; background-size: cover; background-position: center; border: 1px solid rgba(255,255,255,0.5); border-radius: 2px; }
   #rideBanner { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 6; padding: 4px 12px; border-radius: 4px; background: rgba(190,30,30,0.9); color: #fff; font: 13px system-ui, sans-serif; }
   #rideBanner[hidden] { display: none; }
   #compass {
@@ -96,8 +110,9 @@
 </style>
 </head>
 <body>
-<aside id="panel" aria-label="Model information and controls">
-  <h1>Manhattan, stylized 3D model</h1>
+<div id="dock">
+<aside class="fp" id="pView" aria-label="View"><div class="fpBar"><span>View</span><button type="button" class="fpMin" title="Minimize / restore">&ndash;</button></div><div class="fpBody">
+<h1>Manhattan, stylized 3D model</h1>
   <p>Real building footprints and roof heights for Manhattan (<span id="status">loading&hellip;</span>). Street grid rotated 29&deg; from true north. 1 unit = 100 m; building heights are exaggerated 1.5&times;.</p>
   <fieldset>
     <legend class="visually-hidden" style="position:absolute;left:-9999px">Display options</legend>
@@ -122,20 +137,27 @@
     <label><input type="checkbox" id="optPollution"> City light pollution (only bright stars)</label>
     <p class="hint" id="skyInfo"></p>
   </div>
-  <h2>Ergometer ride</h2>
+</div></aside>
+<aside class="fp min" id="pErgo" aria-label="Ergometer"><div class="fpBar"><span>Ergometer</span><button type="button" class="fpMin" title="Minimize / restore">+</button></div><div class="fpBody">
   <p class="hint" style="margin:0 0 4px">One-way ride on yellow lane from the Whitehall ferry terminal to the Inwood Hill Nature Center at the northern tip of Manhattan (about 22 km). Without an ergometer it is a simulation: the Up/Down arrow keys set the speed (Shift: 5 km/h steps).</p>
   <div class="skyrow"><label style="display:inline">Weight rider + bike (kg) <input type="number" id="rdWeight" value="88" min="30" max="200" style="width:60px"></label></div>
   <div class="skyrow"><label style="display:inline">Reference power of the four riders (W) <input type="number" id="rdPower" value="150" min="30" max="500" style="width:60px"></label></div>
   <div class="skyrow"><label style="display:inline">Scatter of their power (%) <input type="number" id="rdSpread" value="10" min="0" max="40" style="width:50px"></label></div>
   <div class="skyrow"><button type="button" id="rdBt">Connect ergometer (Bluetooth)</button><button type="button" id="rdStart">Start ride</button></div>
+  <div class="skyrow"><button type="button" id="rdLog">Download ride log (CSV)</button></div>
   <p class="hint" id="rdState" style="margin:2px 0 6px"></p>
-  <h2>Sights (detailed models)</h2>
+</div></aside>
+<aside class="fp min" id="pSights" aria-label="Sights"><div class="fpBar"><span>Sights</span><button type="button" class="fpMin" title="Minimize / restore">+</button></div><div class="fpBody">
   <div class="sights" id="sightList"></div>
   <p class="hint">Landmark models (CC BY 4.0, Sketchfab): One World Trade Center and Chrysler Building by NanoRay; Empire State Building by NanoRay; The Dakota by Cristian Rangel (stylized); Guggenheim Museum by vSpline; Charging Bull by gelmi.com.br; Alma Mater by mkturkcan; Statue of Liberty by e-sfera; St Patrick's Cathedral by ishan.bs2015. Cyclist model: "Cyclist - racing position - free 3d printable" by Andy woodhead (CC BY 4.0, Sketchfab; base removed, chain removed, decimated, wheels split).</p>
   <p class="hint">Brooklyn Bridge, Rockefeller Center, the UN and the Staten Island ferry terminals and ferries are procedural models (Rockefeller tower and Radio City on the real footprints).</p>
   <p class="hint">Facade textures are procedural (windows; brick, sandstone, concrete or glass assigned by a hash, not from real material data). Building data: NYC Open Data (Building Footprints, Borough Boundaries, Parks, Street Centerline). Road widths are assumed (avenues 24 m, streets 15 m), sidewalks (4.5 m, light concrete) are generated around each footprint; the footpaths, water bodies, meadows and woods of Central Park are &copy; OpenStreetMap contributors (ODbL). Terrain heights: AWS Terrain Tiles (USGS 3DEP and other open elevation data), 20 m grid, exaggerated 1.5&times; like the buildings. The New Jersey shore is hand-drawn. All data is embedded, so the page also opens from file://.</p>
   <p class="hint">One navigation mode: see the notes above.</p>
-</aside>
+</div></aside>
+</div>
+<aside class="fp" id="pDash" hidden aria-label="Speedometer"><div class="fpBar"><span>Speedometer</span><button type="button" class="fpMin" title="Minimize / restore">&ndash;</button></div><div class="fpBody">
+  <div class="col"><canvas id="dashG"></canvas><canvas id="dashP"></canvas></div><canvas id="dashM"></canvas></div></aside>
+
 <div id="rideBanner" hidden></div>
 <div id="rideHud" hidden>
   <div class="rvals">
@@ -144,7 +166,7 @@
     <div><b id="rhDist">0.0</b><span id="rhTot">km</span></div><div><b id="rhTime">0:00</b><span>time</span></div>
   </div>
   <table id="rhOrder"></table>
-  <div class="rbtn"><button type="button" id="rhPause">Pause</button><button type="button" id="rhCam">Camera</button><button type="button" id="rhEnd">End ride</button><span id="rhMsg" style="margin-left:auto;font-size:11px;color:var(--panel-muted)"></span></div>
+  <div class="rbtn"><button type="button" id="rhPause">Pause</button><button type="button" id="rhCam">Camera</button><button type="button" id="rhLog">Log (CSV)</button><button type="button" id="rhEnd">End ride</button><span id="rhMsg" style="margin-left:auto;font-size:11px;color:var(--panel-muted)"></span></div>
 </div>
 <div id="compass" aria-label="Compass, north indicator" role="img"><div class="needle" id="needle"></div><span class="n">N</span></div>
 <div id="error" role="alert"></div>
@@ -163,6 +185,53 @@
 }
 </script>
 
+<script>
+/* floating panels: drag by the title bar, minimize with the button or a double click on the bar */
+(() => {
+  let z = 10;
+  const KEY = 'manhattanSettings'; let S = {}; try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { }
+  S.panels = S.panels || {}; S.inputs = S.inputs || {};
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { } };      // panel positions, minimized state, display options, ride settings
+  document.querySelectorAll('.fp').forEach(el => {
+    const bar = el.querySelector('.fpBar'), btn = el.querySelector('.fpMin');
+    const toggle = () => { el.classList.toggle('min'); btn.innerHTML = el.classList.contains('min') ? '+' : '&ndash;'; };
+    btn.addEventListener('click', toggle); bar.addEventListener('dblclick', e => { if (e.target !== btn) toggle(); });
+    const keep = () => { S.panels[el.id] = { min: el.classList.contains('min'), free: el.classList.contains('free'), left: el.style.left, top: el.style.top, width: el.style.width }; save(); };
+    const P = S.panels[el.id];
+    if (P) {
+      el.classList.toggle('min', !!P.min); btn.innerHTML = P.min ? '+' : '&ndash;';
+      if (P.free && parseFloat(P.left) < innerWidth - 60 && parseFloat(P.top) < innerHeight - 30) { el.classList.add('free'); el.style.left = P.left; el.style.top = P.top; el.style.right = 'auto'; if (P.width) el.style.width = P.width; }
+    }
+    btn.addEventListener('click', keep); bar.addEventListener('dblclick', e => { if (e.target !== btn) keep(); });
+    let d = null;
+    bar.addEventListener('pointerdown', e => {
+      if (e.target === btn || e.button) return;
+      const r = el.getBoundingClientRect();
+      if (!el.classList.contains('free')) { el.style.width = r.width + 'px'; el.classList.add('free'); }
+      el.style.left = r.left + 'px'; el.style.top = r.top + 'px'; el.style.right = 'auto'; el.style.zIndex = ++z;
+      d = { dx: e.clientX - r.left, dy: e.clientY - r.top }; bar.setPointerCapture(e.pointerId);
+    });
+    bar.addEventListener('pointermove', e => {
+      if (!d) return;
+      el.style.left = Math.max(0, Math.min(innerWidth - 60, e.clientX - d.dx)) + 'px'; el.style.top = Math.max(0, Math.min(innerHeight - 30, e.clientY - d.dy)) + 'px';
+    });
+    bar.addEventListener('pointerup', () => { if (d) keep(); d = null; });
+    bar.addEventListener('pointercancel', () => { d = null; });
+  });
+  // display and ride settings: restored after the page script has attached its handlers (DOMContentLoaded), URL switches win
+  const IDS = ['optShadows', 'optStreets', 'optLabels', 'optTraffic', 'optPaths', 'optFisheye', 'optNight', 'optFlicker', 'optMessier', 'optPollution', 'skySpeed', 'rdWeight', 'rdPower', 'rdSpread'];
+  const URLWINS = { optNight: 'night', optFisheye: 'fisheye' }, q = new URLSearchParams(location.search);
+  document.addEventListener('DOMContentLoaded', () => {
+    for (const id of IDS) {
+      const el = document.getElementById(id); if (!el) continue;
+      const isBox = el.type === 'checkbox', v = S.inputs[id];
+      if (v !== undefined && !(URLWINS[id] && q.has(URLWINS[id])) && !(id === 'optNight' && q.has('time'))) { if (isBox) el.checked = !!v; else el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }
+      el.addEventListener('change', e => { if (!e.isTrusted) return; S.inputs[id] = isBox ? el.checked : el.value; save(); });      // only real user changes are stored, not those made by URL switches
+    }
+  });
+})();
+</script>
+<script src="i18n.js"></script>
 <script src="sights_data.js"></script>
 <script src="rider_data.js"></script>
 <script src="stars_data.js"></script>
@@ -668,12 +737,13 @@ const stepTraffic = (() => {
     dt = Math.min(dt, 0.1);
     beamMat.opacity = Math.min(1, TRAFFIC_GLOW.value) * 0.95; for (const T of types) T.beams.visible = beamMat.opacity > 0.02;
     for (const v of all) {
-      let blocked = false, flee = false;                                  // riders: stop for one ahead (12 m), drive on faster if one comes up from behind (8 m)
+      let blocked = false, flee = false;                                  // riders: stop for one within 14 m ahead or beside, drive on faster if one comes up from behind (8 m)
       if (TRAFFIC_AVOID.on && v.px !== undefined) {
         const c0 = Math.cos(v.th), s0 = Math.sin(v.th);
         for (let k = 0; k < 5; k++) {
           const ex = TRAFFIC_AVOID.xs[k] - v.px, eu = TRAFFIC_AVOID.us[k] - v.pu, al = ex * c0 + eu * s0, la = -ex * s0 + eu * c0;
-          if (Math.abs(la) < 0.045) { if (al > -0.02 && al < 0.12) { blocked = true; break; } if (al <= -0.02 && al > -0.08) flee = true; }
+          if (al > -0.03 && ex * ex + eu * eu < 0.14 * 0.14) { blocked = true; break; }                  // a rider within 14 m ahead or beside (also across a junction): stop
+          if (Math.abs(la) < 0.045 && al <= -0.03 && al > -0.08) flee = true;                        // a rider close behind in the same lane: drive on
         }
       }
       const tgt = blocked ? 0 : flee ? 1.8 : 1; if (v.f === undefined) v.f = 1;
@@ -1121,7 +1191,7 @@ BLD_MAT.onBeforeCompile = shader => {                       // random windows sw
       #endif`);
 };
 buildBuildings(DATA.b, BLD_MAT);
-if (statusEl) statusEl.textContent = DATA.b.n.toLocaleString('en-US') + ' buildings';
+if (statusEl) { const setStatus = () => { statusEl.textContent = DATA.b.n.toLocaleString('en-US') + window.tr(' buildings'); }; setStatus(); window.addEventListener('langchange', setStatus); }
 
 const SIGHT_TARGETS = {};
 const HALO_TEX = (() => {
@@ -2430,9 +2500,10 @@ function applySky() {
   BLD_MAT.emissiveIntensity = 0.95 * (1 - smooth(-6, 4, sunAlt));
   TRAFFIC_GLOW.value = 1 - smooth(-6, 4, sunAlt);                 // lit windows when it is dark
 
-  const phaseName = illum < 0.03 ? 'new moon' : illum > 0.97 ? 'full moon' : (elong < 180 ? 'waxing ' : 'waning ') + (illum < 0.45 ? 'crescent' : illum < 0.55 ? 'quarter' : 'gibbous');
-  skyInfo.innerHTML = `Sun: ${sunAlt.toFixed(1)}&deg; ${compass8(sunAz)} (${sunAlt > 0 ? 'up' : sunAlt > -6 ? 'civil twilight' : sunAlt > -12 ? 'nautical twilight' : sunAlt > -18 ? 'astronomical twilight' : 'night'})<br>` +
-    `Moon: alt ${moonAlt.toFixed(1)}&deg;, az ${moonAz.toFixed(0)}&deg; ${compass8(moonAz)}, ${(illum * 100).toFixed(0)}% lit, ${phaseName}`;
+  const phaseName = illum < 0.03 ? tr('new moon') : illum > 0.97 ? tr('full moon') : tr((elong < 180 ? 'waxing ' : 'waning ') + (illum < 0.45 ? 'crescent' : illum < 0.55 ? 'quarter' : 'gibbous'));
+  const cp8 = az => tr(compass8(az));
+  skyInfo.innerHTML = `${tr('Sun')}: ${sunAlt.toFixed(1)}&deg; ${cp8(sunAz)} (${tr(sunAlt > 0 ? 'up' : sunAlt > -6 ? 'civil twilight' : sunAlt > -12 ? 'nautical twilight' : sunAlt > -18 ? 'astronomical twilight' : 'night')})<br>` +
+    `${tr('Moon')}: ${tr('alt')} ${moonAlt.toFixed(1)}&deg;, ${tr('az')} ${moonAz.toFixed(0)}&deg; ${cp8(moonAz)}, ${(illum * 100).toFixed(0)}% ${tr('lit')}, ${phaseName}`;
 }
 function lookUp() {                                           // turn to the Moon if it is up, otherwise look up at the sky
   nav.fly = null; nav.aim = null;
@@ -2467,7 +2538,7 @@ document.getElementById('skyMoon').addEventListener('click', () => {       // ne
     const mv = eqToWorld(moonEq(jd).ra, moonEq(jd).dec, lst).multiplyScalar(moonEq(jd).distER).sub(new THREE.Vector3(0, 1, 0)).normalize();
     if (sunAltAt(d) < -10 && mv.y > Math.sin(12 * D2R)) { setSkyDate(d, true); lookUp(); return; }
   }
-  skyInfo.textContent = 'No dark time with the Moon up within a month.';
+  skyInfo.textContent = tr('No dark time with the Moon up within a month.');
 });
 document.getElementById('skySpeed').addEventListener('change', e => { sky.speed = Number(e.target.value); });
 document.getElementById('optFlicker').addEventListener('change', e => { WIN_FLICKER.value = e.target.checked ? 1 : 0; });
@@ -2550,7 +2621,7 @@ const BIKE_ROUTE_DM = [[4455,1243],[4585,1290],[4609,1363],[4618,1440],[4592,153
 const RIDE = (() => {
   const PHYS = { m: 88, crr: 0.006, cda: 0.38, rho: 1.2, eta: 0.97 };
   const RES_LO = 7, RES_HI = 15, RES_AHEAD = 100, STEP = 2;                  // levels, m, m between route samples
-  const NAMES = ['You', 'Rider 2', 'Rider 3', 'Rider 4', 'Rider 5'], COLS = [0xe02020, 0x2a6fd8, 0x25a244, 0xf08a00, 0x8a3fc4], LANES = [0, -1.2, 1.2, -2.4, 2.4], HCOLS = [0xf4f4f0, 0x161616, 0xffd400, 0xf4f4f0, 0x1fb6c8];
+  const NAMES = ['You', 'Rider 2', 'Rider 3', 'Rider 4', 'Rider 5'], COLS = [0xe02020, 0x2a6fd8, 0x25a244, 0xf08a00, 0x8a3fc4], LANES = [0, -0.7, 0.7, -1.3, 1.3], HCOLS = [0xf4f4f0, 0x161616, 0xffd400, 0xf4f4f0, 0x1fb6c8];
   const $ = id => document.getElementById(id), TAU = Math.PI * 2;
   const clamp = THREE.MathUtils.clamp;
 
@@ -2781,20 +2852,20 @@ const RIDE = (() => {
     BT.connected = true;
   }
   async function btConnect() {
-    if (!navigator.bluetooth) { alert('This browser has no Web Bluetooth. Use Chrome, Edge or Brave, or serve the page from the ergometer server.'); return; }
+    if (!navigator.bluetooth) { alert(tr('This browser has no Web Bluetooth. Use Chrome, Edge or Brave, or serve the page from the ergometer server.')); return; }
     try {
       const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [0x1826] }], optionalServices: [0x180d] });
       await btOpen(dev);
       dev.addEventListener('gattserverdisconnected', () => { BT.connected = false; $('rdBt').style.outline = ''; });
-      BT.on = true; $('rdBt').style.outline = '2px solid #6fb1e0'; $('rdState').textContent = 'Ergometer connected. Press Start ride, the ride begins with the first pedal stroke.';
+      BT.on = true; $('rdBt').style.outline = '2px solid #6fb1e0'; $('rdState').textContent = tr('Ergometer connected. Press Start ride, the ride begins with the first pedal stroke.');
     } catch (e) { if (e.name !== 'NotFoundError') { console.warn(e); alert(e.message || e); } }
   }
   const api = (path, body) => BT.on ? Promise.resolve(btApi(path, body)) : fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' })
     .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
 
   /* ---- ride state ---- */
-  const R = { on: false, paused: false, started: false, demo: true, t: 0, cam: 0, refP: 150, spread: 0.1, power: 0, cad: 0, res: null, hr: 0, seen: 0, next: 0, sent: null, lastSend: 0, timer: null, camPos: null, camLook: null, hudT: 0, finished: false, simV: 25 / 3.6, camA: null };
-  const banner = msg => { const b = $('rideBanner'); b.hidden = !msg; b.textContent = msg || ''; };
+  const R = { log: [], kj: 0, logT: 0, on: false, paused: false, started: false, demo: true, t: 0, cam: 0, refP: 150, spread: 0.1, power: 0, cad: 0, res: null, hr: 0, seen: 0, next: 0, sent: null, lastSend: 0, timer: null, camPos: null, camLook: null, hudT: 0, finished: false, simV: 25 / 3.6, camA: null };
+  const banner = msg => { const b = $('rideBanner'); b.hidden = !msg; b.textContent = msg ? tr(msg) : ''; };
   async function livePoll() {
     try {
       const d = await api(`/data?since=${R.next}`); R.next = d.next;
@@ -2818,21 +2889,33 @@ const RIDE = (() => {
     if (R.on) return;
     PHYS.m = clamp(+$('rdWeight').value || 88, 30, 200); R.refP = clamp(+$('rdPower').value || 150, 30, 500); R.spread = clamp((+$('rdSpread').value || 0) / 100, 0, 0.4);
     riders.forEach((r, i) => { Object.assign(r, { qInit: false, s: 0, v: 0, P: 0, Pavg: 0, phi: 0, z: i ? clamp(gauss(), -2, 2) : 0, ph: [Math.random() * TAU, Math.random() * TAU], per: [40 + Math.random() * 40, 90 + Math.random() * 60] }); });
+    R.log = []; R.kj = 0; R.logT = 0;
     Object.assign(R, { camA: null, sweepT: 0, on: true, paused: false, started: false, finished: false, t: 0, power: 0, cad: 0, res: null, hr: 0, sent: null, lastSend: 0, camPos: null, camLook: null, seen: performance.now(), demo: true });
-    $('rdState').textContent = ''; bikes.visible = true; TRAFFIC_AVOID.on = true; $('rideHud').hidden = false; $('rhPause').textContent = 'Pause'; $('rhMsg').textContent = '';
+    $('rdState').textContent = ''; bikes.visible = true; TRAFFIC_AVOID.on = true; $('rideHud').hidden = false; $('pDash').hidden = false; $('rhPause').textContent = tr('Pause'); $('rhMsg').textContent = '';
     try { if (forceSim) throw 0; const d = await api('/data?since=999999999'); R.next = d.next; R.demo = false; R.started = false; }       // an ergometer (paired, or the server) answers: live mode
-    catch { R.demo = true; R.started = true; for (const r of riders) r.v = steadyV(r === riders[0] ? R.refP : compP(r, 0), at(GR, 0)); R.simV = riders[0].v; $('rhMsg').textContent = 'Simulation: Up/Down arrow = speed (starts at the speed of the reference power)'; }
-    if (!R.demo) { $('rhMsg').textContent = 'Waiting for the first pedal stroke'; await livePoll(); R.timer = setInterval(livePoll, 500); }
+    catch { R.demo = true; R.started = true; for (const r of riders) r.v = steadyV(r === riders[0] ? R.refP : compP(r, 0), at(GR, 0)); R.simV = riders[0].v; $('rhMsg').textContent = tr('Simulation: Up/Down arrow = speed (starts at the speed of the reference power)'); }
+    if (!R.demo) { $('rhMsg').textContent = tr('Waiting for the first pedal stroke'); await livePoll(); R.timer = setInterval(livePoll, 500); }
     nav.fly = null; nav.keys.clear();
+  }
+  function saveLog() {
+    if (!R.log.length) { $('rdState').textContent = tr('No data yet: the log fills once per second after the start.'); return; }
+    const n = (v, d) => typeof v === 'number' ? v.toFixed(d) : v, p = (v) => String(v).padStart(2, '0');
+    const iso = d => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;   // local time
+    const rows = ['uhrzeit,zeit_s,puls_bpm,geschwindigkeit_kmh,leistung_w,hoehe_m_ue_a,breite_lat,laenge_lon,szene_x_m,szene_z_m,strecke_m,arbeit_kj,energie_kcal,trittfrequenz_upm,steigung_prozent,widerstand_gesendet_stufe,widerstand_geraet_stufe,vorgabe_w,gewicht_kg,modus'];
+    for (const r of R.log) rows.push([iso(r.ts), r.t, r.hr, n(r.v, 2), n(r.w, 0), n(r.alt, 1), n(r.lat, 6), n(r.lon, 6), n(r.x, 1), n(r.z, 1), n(r.dist, 1), n(r.kj, 2), n(r.kcal, 2), n(r.cad, 0), n(r.grade, 2), r.sent, r.res, r.ref, r.m, r.mode].join(','));
+    const d = new Date(), name = `manhattan_log_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.csv`;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.join('\n') + '\n'], { type: 'text/csv;charset=utf-8' })); a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
   function stop() {
     if (!R.on) return;
     R.on = false; clearInterval(R.timer); if (!R.demo || BT.on) api('/resistance', { level: RES_LO }).catch(() => {});
-    bikes.visible = false; TRAFFIC_AVOID.on = false; $('rideHud').hidden = true; banner('');
+    bikes.visible = false; TRAFFIC_AVOID.on = false; $('rideHud').hidden = true; $('pDash').hidden = true; banner('');
     const dir = new THREE.Vector3(); camera.getWorldDirection(dir); nav.yaw = Math.atan2(-dir.x, -dir.z); nav.pitch = Math.asin(clamp(dir.y, -1, 1)); nav.fly = null; nav.vel.set(0, 0, 0);
   }
-  $('rdStart').onclick = start; $('rhEnd').onclick = stop; $('rdBt').onclick = btConnect;
-  $('rhPause').onclick = () => { R.paused = !R.paused; $('rhPause').textContent = R.paused ? 'Resume' : 'Pause'; if (R.paused && !R.demo) { R.sent = RES_LO; R.lastSend = performance.now(); api('/resistance', { level: RES_LO }).catch(() => {}); } };
+  window.addEventListener('langchange', () => { if (R.on) { $('rhPause').textContent = tr(R.paused ? 'Resume' : 'Pause'); hud(); } });
+  $('rdStart').onclick = start; $('rdLog').onclick = $('rhLog').onclick = saveLog; $('rhEnd').onclick = stop; $('rdBt').onclick = btConnect;
+  $('rhPause').onclick = () => { R.paused = !R.paused; $('rhPause').textContent = tr(R.paused ? 'Resume' : 'Pause'); if (R.paused && !R.demo) { R.sent = RES_LO; R.lastSend = performance.now(); api('/resistance', { level: RES_LO }).catch(() => {}); } };
   $('rhCam').onclick = () => { R.cam = (R.cam + 1) % 3; R.camPos = null; };
   window.addEventListener('keydown', e => { if (!R.on || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return; if (e.key === 'Escape') stop(); else if (R.demo && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); R.simV = clamp(R.simV + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 5 : 1) / 3.6, 0, 60 / 3.6); } else if (e.key.toLowerCase() === 'p') $('rhPause').onclick(); else if (e.key.toLowerCase() === 'v') $('rhCam').onclick(); });
 
@@ -2862,6 +2945,52 @@ const RIDE = (() => {
     const gx = at(RX, s) + tu * r.lane * 0.01, gu = at(RU, s) - tx * r.lane * 0.01;
     r.bike.g.position.set(gx, laneY(gx, gu, at(RY, s)) + 0.0001, -gu);   // on the yellow lane (which lies on the asphalt)
   }
+  /* ---- speedometer panel: gauge, elevation profile and overview map (red dot: you, yellow dots: the other four) ---- */
+  const DASH = (() => {
+    const cG = $('dashG'), cP = $('dashP'), cM = $('dashM'), dpr = Math.min(2, window.devicePixelRatio || 1);
+    const sz = (c, w, h) => { c.style.width = w + 'px'; c.style.height = h + 'px'; c.width = w * dpr; c.height = h * dpr; const g = c.getContext('2d'); g.scale(dpr, dpr); return g; };
+    const gG = sz(cG, 270, 150), gP = sz(cP, 270, 100), gM = sz(cM, 110, 258);
+    const ALT = Array.from(RY, y => (y - 0.004 - GROUND_Y) / VE * 100);                 // real altitude in m (no vertical exaggeration)
+    const PW = 270, PH = 100, cols = Array.from({ length: PW }, (_, c) => ALT[Math.round(c / (PW - 1) * (ALT.length - 1))]);
+    const aMin = Math.min(...cols), aMax = Math.max(...cols, aMin + 40), padA = 4;
+    // map: island-local plan (x east, u along the island), fitted into 110 x 258 px, land and park from the data as background
+    let x0 = 1e9, x1 = -1e9, u0 = 1e9, u1 = -1e9; for (let i = 0; i < RX.length; i++) { x0 = Math.min(x0, RX[i]); x1 = Math.max(x1, RX[i]); u0 = Math.min(u0, RU[i]); u1 = Math.max(u1, RU[i]); }
+    u0 -= 5; u1 += 5; const MW = 110, MH = 258, sc = Math.min((MH - 12) / (u1 - u0), (MW - 8) / (x1 - x0 + 14)), cx = (x0 + x1) / 2, cu = (u0 + u1) / 2;
+    const mx = x => MW / 2 + (x - cx) * sc, my = u => MH / 2 - (u - cu) * sc;
+    const bg = document.createElement('canvas'); bg.width = MW * dpr; bg.height = MH * dpr; { const g = bg.getContext('2d'); g.scale(dpr, dpr);
+      const ring = (r, col) => { g.beginPath(); for (let i = 0; i < r.length; i += 2) { const X = mx(r[i] * DM), Y = my(r[i + 1] * DM); i ? g.lineTo(X, Y) : g.moveTo(X, Y); } g.closePath(); g.fillStyle = col; g.fill(); };
+      for (const r of DATA.land) ring(r, '#59605a'); for (const r of DATA.park) ring(r, '#3f6a3c');
+      g.beginPath(); for (let i = 0; i < RX.length; i += 4) { const X = mx(RX[i]), Y = my(RU[i]); i ? g.lineTo(X, Y) : g.moveTo(X, Y); } g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = 1.6; g.stroke(); }
+    const dot = (g, X, Y, r, col) => { g.beginPath(); g.arc(X, Y, r, 0, TAU); g.fillStyle = col; g.fill(); g.strokeStyle = '#000'; g.lineWidth = 1; g.stroke(); };
+    function draw() {
+      const you = riders[0], v = you.v * 3.6, VMAX = 60; let g = gG;
+      g.clearRect(0, 0, 270, 150); const cx0 = 135, cy0 = 88, r0 = 66, a0 = Math.PI * 5 / 6, a1 = a0 + Math.PI * 4 / 3, ang = f => a0 + (a1 - a0) * clamp(f, 0, 1);
+      g.lineWidth = 10; g.lineCap = 'round'; g.strokeStyle = 'rgba(255,255,255,0.15)'; g.beginPath(); g.arc(cx0, cy0, r0, a0, a1); g.stroke();
+      g.strokeStyle = v > 45 ? '#e5634d' : v > 30 ? '#f0b429' : '#6fb1e0'; g.beginPath(); g.arc(cx0, cy0, r0, a0, ang(v / VMAX)); g.stroke();
+      g.lineWidth = 1.5; g.fillStyle = '#c9d1d9'; g.strokeStyle = '#c9d1d9'; g.font = '10px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      for (let k = 0; k <= VMAX; k += 10) { const a = ang(k / VMAX), c = Math.cos(a), s2 = Math.sin(a); g.beginPath(); g.moveTo(cx0 + c * (r0 - 11), cy0 + s2 * (r0 - 11)); g.lineTo(cx0 + c * (r0 - 17), cy0 + s2 * (r0 - 17)); g.stroke(); g.fillText(k, cx0 + c * (r0 - 28), cy0 + s2 * (r0 - 28)); }
+      const na = ang(v / VMAX); g.strokeStyle = '#e5634d'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(cx0 - Math.cos(na) * 8, cy0 - Math.sin(na) * 8); g.lineTo(cx0 + Math.cos(na) * (r0 - 20), cy0 + Math.sin(na) * (r0 - 20)); g.stroke();
+      g.beginPath(); g.arc(cx0, cy0, 4, 0, TAU); g.fillStyle = '#e5634d'; g.fill();
+      g.fillStyle = '#fff'; g.font = '600 22px system-ui'; g.fillText(v.toFixed(1), cx0, cy0 + 28); g.font = '10px system-ui'; g.fillStyle = '#a9b4c0'; g.fillText('km/h', cx0, cy0 + 43);
+      const live = !R.demo, cad = live ? R.cad : you.v > 0.2 ? clamp(70 + 0.12 * (you.P - 150), 55, 110) : 0, gr = at(GR, Math.min(you.s, LEN - 0.01)) * 100;
+      g.font = '12px system-ui'; g.fillStyle = '#e8edf2'; g.fillText(`${Math.round(you.Pavg)} W   ${Math.round(cad)} rpm   ${gr.toFixed(1)} %   ${(you.s / 1000).toFixed(2)} km`, cx0, 141);
+      // elevation profile
+      g = gP; g.clearRect(0, 0, PW, PH); const ay = a => PH - 14 - (a - aMin + padA) / (aMax - aMin + 2 * padA) * (PH - 22);
+      g.beginPath(); g.moveTo(0, PH - 14); cols.forEach((a, c) => g.lineTo(c, ay(a))); g.lineTo(PW - 1, PH - 14); g.closePath(); g.fillStyle = 'rgba(111,177,224,0.35)'; g.fill();
+      g.beginPath(); cols.forEach((a, c) => c ? g.lineTo(c, ay(a)) : g.moveTo(c, ay(a))); g.strokeStyle = '#6fb1e0'; g.lineWidth = 1.5; g.stroke();
+      g.font = '10px system-ui'; g.fillStyle = '#a9b4c0'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.fillText(`${Math.round(aMax)} m`, 3, 10); g.fillText(`${Math.round(aMin)} m`, 3, PH - 16);
+      g.textAlign = 'right'; g.fillText(`${(LEN / 1000).toFixed(1)} km`, PW - 3, PH - 3); g.textAlign = 'left'; g.fillText('0', 3, PH - 3);
+      const px = s => clamp(s / LEN, 0, 1) * (PW - 1), alt = s => ALT[clamp(Math.round(s / STEP), 0, ALT.length - 1)];
+      g.strokeStyle = 'rgba(255,255,255,0.5)'; g.lineWidth = 1; g.beginPath(); g.moveTo(px(you.s), 0); g.lineTo(px(you.s), PH - 14); g.stroke();
+      for (let k = 1; k < riders.length; k++) dot(g, px(riders[k].s), ay(alt(riders[k].s)), 3, '#ffd400'); dot(g, px(you.s), ay(alt(you.s)), 4, '#e02020');
+      // overview map
+      g = gM; g.clearRect(0, 0, MW, MH); g.drawImage(bg, 0, 0, MW, MH);
+      const at2 = r => { const p = r.bike.g.position; return [mx(p.x), my(-p.z)]; };
+      for (let k = 1; k < riders.length; k++) { const [X, Y] = at2(riders[k]); dot(g, X, Y, 3, '#ffd400'); } { const [X, Y] = at2(you); dot(g, X, Y, 4.5, '#e02020'); }
+      g.fillStyle = '#fff'; g.font = '9px system-ui'; g.textAlign = 'center'; g.fillText(tr('N'), MW / 2, 9);
+    }
+    return { draw };
+  })();
   function stepRide(dt) {
     dt = Math.min(dt, 0.1); const you = riders[0], live = !R.demo;
     if (live && !R.started && R.cad > 0 && !R.paused) R.started = true;       // the race starts with the first pedal stroke
@@ -2885,7 +3014,18 @@ const RIDE = (() => {
       }
       r.Pavg += (r.P - r.Pavg) * (1 - Math.exp(-dt / 3)); poseBike(r.bike, r.phi); place(r, dt); TRAFFIC_AVOID.xs[i] = r.bike.g.position.x; TRAFFIC_AVOID.us[i] = -r.bike.g.position.z;
     });
-    if (you.s >= LEN && !R.finished) { R.finished = true; $('rhMsg').textContent = `Finished in ${fmtT(R.t)}`; }
+    if (sim > 0) {                                                            // ride log: one row per second of ride time (same columns as the EUR and Donauinsel logs, plus weight and mode)
+      R.kj += you.P * sim / 1000; R.logT += sim;
+      if (R.logT >= 1) {
+        R.logT -= 1; const g = you.bike.g.position, gx = g.x, gu = -g.z, A = gx * 100 + DATA.meta.ox, B = gu * 100 + DATA.meta.ou, th = DATA.meta.gridDeg * Math.PI / 180, c = Math.cos(th), sn = Math.sin(th);
+        const e = A * c + B * sn, nn = -A * sn + B * c; let lat = DATA.meta.lat0 + nn / 111132; lat = DATA.meta.lat0 + nn / 111132; const lon = DATA.meta.lon0 + e / (111320 * Math.cos(lat * Math.PI / 180));
+        R.log.push({ ts: new Date(), t: Math.round(R.t), hr: live && R.hr > 0 ? R.hr : '', v: you.v * 3.6, w: you.P, alt: (at(RY, Math.min(you.s, LEN - 0.01)) - 0.004 - GROUND_Y) / VE * 100, lat, lon, x: gx * 100, z: -gu * 100,
+          dist: you.s, kj: R.kj, kcal: R.kj * 1000 / (4184 * 0.24), cad: live ? R.cad : you.v > 0.2 ? clamp(70 + 0.12 * (you.P - 150), 55, 110) : 0, grade: at(GR, Math.min(you.s, LEN - 0.01)) * 100,
+          sent: live && R.sent != null ? R.sent : '', res: live && R.res != null ? R.res : '', ref: R.refP, m: PHYS.m, mode: live ? 'live' : 'sim' });
+      }
+    }
+    R.dashT = (R.dashT || 0) - dt; if (R.dashT <= 0 && !$('pDash').hidden && !$('pDash').classList.contains('min')) { R.dashT = 0.1; DASH.draw(); }
+    if (you.s >= LEN && !R.finished) { R.finished = true; $('rhMsg').textContent = `${tr('Finished in')} ${fmtT(R.t)}`; }
     // camera 0: drone behind the rider, 9 m back and 3.5 m up, swinging +-25 degrees left and right (period 18 s) and following with a lag; 1: high behind; 2: the rider's eyes
     const s0 = Math.min(you.s, LEN - 0.01), k = 1 - Math.exp(-dt * 7), ix = clamp(Math.floor(s0 / STEP), 0, N - 1);
     const hA = Math.atan2(-(RU[ix + 1] - RU[ix]), RX[ix + 1] - RX[ix]);                    // heading in the (x, z) plane of the scene
@@ -2912,9 +3052,9 @@ const RIDE = (() => {
     const you = riders[0], g = at(GR, you.s);
     $('rhSpeed').textContent = (you.v * 3.6).toFixed(1); $('rhPower').textContent = Math.round(you.Pavg); $('rhCad').textContent = Math.round(R.demo ? Math.max(0, Math.min(110, 70 + 0.12 * (you.P - 150))) * (you.v > 0.2) : R.cad);
     $('rhGrade').textContent = (g * 100).toFixed(1); $('rhRes').textContent = R.demo || R.res == null ? '–' : `${R.res}`;
-    $('rhDist').textContent = (you.s / 1000).toFixed(2); $('rhTot').textContent = `of ${(LEN / 1000).toFixed(1)} km`; $('rhTime').textContent = fmtT(R.t);
+    $('rhDist').textContent = (you.s / 1000).toFixed(2); $('rhTot').textContent = `${tr('of')} ${(LEN / 1000).toFixed(1)} km`; $('rhTime').textContent = fmtT(R.t);
     const order = riders.slice().sort((a, b) => b.s - a.s);
-    $('rhOrder').innerHTML = order.map((r, n) => `<tr><td>${n + 1}</td><td><i style="background:#${r.col.toString(16).padStart(6, '0')}"></i>${r.name}</td><td class="r">${Math.round(r.Pavg)} W</td><td class="r">${(r.v * 3.6).toFixed(1)} km/h</td><td class="r">${r === you ? '' : (r.s - you.s >= 0 ? '+' : '−') + Math.abs(r.s - you.s).toFixed(0) + ' m'}</td></tr>`).join('');
+    $('rhOrder').innerHTML = order.map((r, n) => `<tr><td>${n + 1}</td><td><i style="background:#${r.col.toString(16).padStart(6, '0')}"></i>${r === you ? tr('You') : tr('Rider') + r.name.slice(5)}</td><td class="r">${Math.round(r.Pavg)} W</td><td class="r">${(r.v * 3.6).toFixed(1)} km/h</td><td class="r">${r === you ? '' : (r.s - you.s >= 0 ? '+' : '−') + Math.abs(r.s - you.s).toFixed(0) + ' m'}</td></tr>`).join('');
   }
   if (new URLSearchParams(location.search).has('ride')) setTimeout(start, 1500);
   return { get on() { return R.on; }, step: stepRide, stop, start, LEN, route: { RX, RU, RY, GR } };

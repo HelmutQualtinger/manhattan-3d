@@ -123,7 +123,7 @@
     <p class="hint" id="skyInfo"></p>
   </div>
   <h2>Ergometer ride</h2>
-  <p class="hint" style="margin:0 0 4px">One-way ride on yellow lane from the Whitehall ferry terminal to the northern end of West Harlem (155th Street, about 17 km). Without an ergometer it is a simulation: the Up/Down arrow keys set the speed (Shift: 5 km/h steps).</p>
+  <p class="hint" style="margin:0 0 4px">One-way ride on yellow lane from the Whitehall ferry terminal to the northern tip of Manhattan (Inwood, about 23 km). Without an ergometer it is a simulation: the Up/Down arrow keys set the speed (Shift: 5 km/h steps).</p>
   <div class="skyrow"><label style="display:inline">Weight rider + bike (kg) <input type="number" id="rdWeight" value="88" min="30" max="200" style="width:60px"></label></div>
   <div class="skyrow"><label style="display:inline">Reference power of the four riders (W) <input type="number" id="rdPower" value="150" min="30" max="500" style="width:60px"></label></div>
   <div class="skyrow"><label style="display:inline">Scatter of their power (%) <input type="number" id="rdSpread" value="10" min="0" max="40" style="width:50px"></label></div>
@@ -514,7 +514,7 @@ const streetGroup = [];
  * so vehicles can overlap. Headlights and tail lights glow in night mode. */
 const TRAFFIC_GLOW = { value: 0 };
 const trafficGroup = new THREE.Group(); content.add(trafficGroup);
-const TRAFFIC_AVOID = { on: false, xs: [0, 0, 0, 0, 0], us: [0, 0, 0, 0, 0], r2: 0.09 * 0.09 };   // during the ergometer ride: vehicles within 9 m of a rider are not drawn
+const TRAFFIC_AVOID = { on: false, xs: [0, 0, 0, 0, 0], us: [0, 0, 0, 0, 0], r2: 0.09 * 0.09 };   // during the ergometer ride: vehicles stop for a rider ahead (stepTraffic), none is hidden
 const stepTraffic = (() => {
   // street graph
   const streets = [];
@@ -668,7 +668,18 @@ const stepTraffic = (() => {
     dt = Math.min(dt, 0.1);
     beamMat.opacity = Math.min(1, TRAFFIC_GLOW.value) * 0.95; for (const T of types) T.beams.visible = beamMat.opacity > 0.02;
     for (const v of all) {
-      v.t += v.dir * v.v * dt;
+      let blocked = false, flee = false;                                  // riders: stop for one ahead (12 m), drive on faster if one comes up from behind (8 m)
+      if (TRAFFIC_AVOID.on && v.px !== undefined) {
+        const c0 = Math.cos(v.th), s0 = Math.sin(v.th);
+        for (let k = 0; k < 5; k++) {
+          const ex = TRAFFIC_AVOID.xs[k] - v.px, eu = TRAFFIC_AVOID.us[k] - v.pu, al = ex * c0 + eu * s0, la = -ex * s0 + eu * c0;
+          if (Math.abs(la) < 0.045) { if (al > -0.02 && al < 0.12) { blocked = true; break; } if (al <= -0.02 && al > -0.08) flee = true; }
+        }
+      }
+      const tgt = blocked ? 0 : flee ? 1.8 : 1; if (v.f === undefined) v.f = 1;
+      v.f += (tgt - v.f) * (1 - Math.exp(-dt * (tgt < v.f ? 4 : 1.2)));
+      const ve = v.v * v.f;
+      v.t += v.dir * ve * dt;
       const st0 = streets[v.st];
       if (v.t >= st0.len) next(v, v.t - st0.len); else if (v.t <= 0) next(v, -v.t);
       const st = streets[v.st], t = Math.max(0, Math.min(st.len, v.t));
@@ -681,14 +692,13 @@ const stepTraffic = (() => {
       // so turns at junctions and bends of the centre line become smooth arcs instead of sharp kinks
       if (v.px === undefined || v.snap) { v.px = x; v.pu = u; v.th = Math.atan2(hu, hx); v.snap = false; }
       else {
-        const k = 1 - Math.exp(-dt * v.v / 0.09); v.px += (x - v.px) * k; v.pu += (u - v.pu) * k;
+        const k = 1 - Math.exp(-dt * ve / 0.09); v.px += (x - v.px) * k; v.pu += (u - v.pu) * k;
         const ex = x - v.px, eu = u - v.pu;
         if (Math.hypot(ex, eu) > 5e-4) v.th += Math.atan2(Math.sin(Math.atan2(eu, ex) - v.th), Math.cos(Math.atan2(eu, ex) - v.th)) * Math.min(1, dt * 8);
       }
       const th = v.th, c = Math.cos(th), s = Math.sin(th), a = v.T.mesh.instanceMatrix.array, o = v.idx * 16;
       a[o] = c; a[o + 1] = 0; a[o + 2] = -s; a[o + 3] = 0; a[o + 4] = 0; a[o + 5] = 1; a[o + 6] = 0; a[o + 7] = 0;
       a[o + 8] = s; a[o + 9] = 0; a[o + 10] = c; a[o + 11] = 0; a[o + 12] = v.px; a[o + 13] = roadY(v.px, v.pu) + 0.004; a[o + 14] = -v.pu; a[o + 15] = 1;
-      if (TRAFFIC_AVOID.on) for (let k = 0; k < 5; k++) { const ex = v.px - TRAFFIC_AVOID.xs[k], eu = v.pu - TRAFFIC_AVOID.us[k]; if (ex * ex + eu * eu < TRAFFIC_AVOID.r2) { a[o] = a[o + 5] = a[o + 10] = 0; break; } }
     }
     for (const T of types) T.mesh.instanceMatrix.needsUpdate = true;
   };
@@ -2530,13 +2540,13 @@ document.getElementById('optFisheye').addEventListener('change', e => { FISH.on 
 { const v = new URLSearchParams(location.search).get('fisheye');                   // ?fisheye=1 starts with the lens on
   if (v !== null && !/^(0|false|off|no)$/i.test(v)) { const cb = document.getElementById('optFisheye'); cb.checked = true; cb.dispatchEvent(new Event('change')); } }
 
-/* ---------------- Ergometer ride: Whitehall ferry terminal -> northern end of West Harlem, 155th Street (one way, yellow lane) ----------------
+/* ---------------- Ergometer ride: Whitehall ferry terminal -> northern tip of Manhattan, Inwood (one way, yellow lane) ----------------
  * The rider's speed comes from the power of a Christopeit AX 4000 (Web Bluetooth FTMS, or the ergometer server of ~/Ergometer on 127.0.0.1:8050),
  * with mass, gradient, rolling and air resistance as in the roma project: P * eta = (Crr m g cos + m g sin + 1/2 rho CdA v^2) * v.
  * Without an ergometer the rider holds the reference power (demo). Four more riders have the same mass and a power scattered round the reference.
  * The resistance follows the mean gradient of the next 100 m, scaled onto the levels 7-15.
  * BIKE_ROUTE_DM: route over the street centrelines (tools/build_route.py), island-local decimetres. */
-const BIKE_ROUTE_DM = [[4455,1243],[4585,1290],[4609,1363],[4618,1440],[4592,1539],[4554,1632],[4291,2052],[4283,2101],[4284,2116],[4328,2206],[4360,2249],[4347,2301],[4190,2542],[3738,2712],[3523,2842],[3350,3022],[3136,3474],[2792,4333],[2755,4394],[2701,4440],[2750,4635],[2682,5022],[2675,5220],[2753,6148],[3146,12739],[3215,13420],[3862,23950],[778,24727],[131,24864],[27,24908],[-99,25013],[-207,25236],[-409,26132],[-555,26873],[-1540,31461],[-1654,32285],[-1917,33910],[-2073,35486],[-2101,57640],[-2082,58435],[-2081,58893],[-2121,78572],[-2141,79424],[-2232,79608],[-2394,79753],[-2594,79824],[-2903,79860],[-3112,79970],[-3202,80056],[-3276,80157],[-3358,80387],[-3367,80503],[-3330,80711],[-3217,81007],[-3173,81328],[-3242,81801],[-3291,83024],[-3279,83356],[-3222,83682],[-3210,83735],[-3197,83787],[-3100,84091],[-6490,84706],[-7479,84971],[-7609,84962],[-7636,120457],[-7732,120475],[-7816,120525],[-7877,120601],[-7910,120693],[-7900,120810],[-7844,120913],[-7750,120984],[-7635,121009],[-7659,156194],[-7637,157048],[-9302,157047]];
+const BIKE_ROUTE_DM = [[4455,1243],[4585,1290],[4609,1363],[4618,1440],[4592,1539],[4554,1632],[4291,2052],[4283,2101],[4284,2116],[4328,2206],[4360,2249],[4347,2301],[4190,2542],[3738,2712],[3523,2842],[3350,3022],[3136,3474],[2792,4333],[2755,4394],[2701,4440],[2750,4635],[2682,5022],[2675,5220],[2753,6148],[3146,12739],[3215,13420],[3862,23950],[778,24727],[131,24864],[27,24908],[-99,25013],[-207,25236],[-409,26132],[-555,26873],[-1540,31461],[-1654,32285],[-1917,33910],[-2073,35486],[-2101,57640],[-2082,58435],[-2081,58893],[-2121,78572],[-2141,79424],[-2232,79608],[-2394,79753],[-2594,79824],[-2903,79860],[-3112,79970],[-3202,80056],[-3276,80157],[-3358,80387],[-3367,80503],[-3330,80711],[-3532,80576],[-3875,80451],[-4502,80394],[-5000,80406],[-5234,80439],[-5658,80513],[-5865,80580],[-6258,80768],[-6607,81022],[-6698,81132],[-6761,81261],[-6787,81328],[-6804,81398],[-6835,81546],[-6677,82891],[-6589,83370],[-6453,83850],[-6164,84645],[-6105,85069],[-6100,85285],[-6110,85500],[-6178,85923],[-6319,86507],[-6393,87107],[-6398,87711],[-6336,88308],[-6215,88522],[-6054,88709],[-5864,88838],[-5734,89082],[-5673,89363],[-5673,89508],[-5732,89786],[-5787,89911],[-6860,91598],[-6854,92105],[-6823,92358],[-6773,92608],[-6621,93091],[-6226,93936],[-5991,95422],[-5510,96943],[-5511,97252],[-5591,97560],[-5659,97703],[-5842,97953],[-5860,97975],[-5877,97997],[-6083,98350],[-6222,98733],[-5673,100404],[-5621,101384],[-5761,101785],[-5980,102158],[-6268,102480],[-6606,102735],[-6843,103098],[-6939,103298],[-7077,103723],[-7118,103943],[-7139,104387],[-7084,104817],[-6977,105242],[-6805,105651],[-6110,106582],[-5997,106858],[-5973,107008],[-5972,107159],[-6025,107414],[-6093,107571],[-6381,108001],[-6497,108269],[-6537,108567],[-6526,108717],[-6444,108997],[-6241,109317],[-6164,109494],[-6066,109867],[-6047,110087],[-6050,110244],[-6170,111419],[-6177,112345],[-6214,112474],[-6262,112530],[-6324,112569],[-6456,112588],[-6670,112590],[-7049,112603],[-7642,112667],[-9030,112596],[-9028,115839],[-9044,116656],[-9032,122357],[-9051,123156],[-9037,131770],[-9007,132059],[-9014,133769],[-8760,135348],[-8649,136152],[-8634,136974],[-8642,138113],[-8781,139297],[-10388,149003],[-10394,151443],[-10546,152235],[-10890,153820],[-11044,154607],[-11233,155398],[-11589,157053],[-10406,157049],[-10416,157193],[-10495,157461],[-10506,157504],[-10543,157713],[-10530,157902],[-10519,157967],[-10493,158195],[-10475,158429],[-10504,158662],[-10580,159018],[-10615,159308],[-10630,159524],[-10618,160142],[-10557,160534],[-10464,160919],[-10032,162518],[-9598,163985],[-9525,164279],[-9600,164646],[-9969,167998],[-10054,168363],[-10188,169251],[-10300,170206],[-10358,171140],[-10314,171413],[-10289,171700],[-10256,172004],[-10281,172419],[-10426,173201],[-10729,174513],[-10791,174876],[-10858,175424],[-10899,176425],[-10925,177948],[-11016,179488],[-11059,181143],[-11258,183467],[-11298,185010],[-11292,187569],[-11372,188221],[-11523,188860],[-11719,189341],[-11953,189805],[-13138,191712],[-13175,197679],[-13163,197988],[-13176,198831],[-13159,199660],[-13171,200270],[-13157,207352],[-13234,207352],[-13288,207350],[-13067,208207],[-12908,208998],[-12566,210401],[-12267,211472],[-12136,211903],[-12895,211946],[-13968,211837],[-14201,211847],[-14332,211890],[-14511,212031],[-14904,212443],[-15076,212746],[-15133,212911],[-15185,213248],[-15035,213970],[-14934,214326]];
 const RIDE = (() => {
   const PHYS = { m: 88, crr: 0.006, cda: 0.38, rho: 1.2, eta: 0.97 };
   const RES_LO = 7, RES_HI = 15, RES_AHEAD = 100, STEP = 2;                  // levels, m, m between route samples

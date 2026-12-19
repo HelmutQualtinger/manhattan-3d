@@ -12,7 +12,6 @@ landmark and embedded in `sights_data.js`. They carry no endorsement by their au
 | Chrysler Building | Chrysler Building | NanoRay | https://sketchfab.com/3d-models/chrysler-building-26be9287b12d4234af009e4162135897 |
 | Flatiron Building | not a Sketchfab model: built in code from the real building footprint (the available photo models were open shells or city blocks) | | |
 | Statue of Liberty | Statue Of Liberty Low Poly | e-sfera | https://sketchfab.com/3d-models/e899267a0951468aaa868e5daf22c290 |
-| St. Patrick's Cathedral | St Patrick's Cathedral | ishan.bs2015 | https://sketchfab.com/3d-models/9b5eabde34674054b488e95d5937195f |
 | The Dakota (stylized, cartoon-like) | Stylized Dakota Building | Cristian Rangel | https://sketchfab.com/3d-models/stylized-dakota-building-0c770e8c05b540a894b9d563018b0bf9 |
 | Charging Bull | Charging Bull | gelmi.com.br | https://sketchfab.com/3d-models/charging-bull-3c0ad02af35d490b8c4163b3bbab905e |
 | Alma Mater (Columbia University) | Alma Mater | mkturkcan | https://sketchfab.com/3d-models/alma-mater-cdf8f9aef6354ee49c7cf801176d8a44 |
@@ -86,3 +85,7 @@ dimmed by a bright Moon.
 "Cyclist - racing position - free 3d printable" by Andy woodhead, https://sketchfab.com/3d-models/cyclist-racing-position-free-3d-printable-f97acacd76be484dbf0243d82f6a1c44,
 licensed CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Changes: cobblestone base, chain and the legs below the hips removed (replaced by procedural pedalling legs), meshes decimated (about 35,000 triangles),
 wheels separated so they can roll, jersey and helmet recoloured per rider, texture reduced to 1024 px WebP; embedded as `rider_data.js`. Companions get a coloured frame. The procedural pedalling rider is kept as fallback if the model cannot be parsed.
+
+## St. Patrick's Cathedral
+
+Built in code (`buildPatrick()` in `manhattan.html`) on the real building footprint from NYC Open Data; no third-party model. It replaces the earlier Sketchfab scan by ishan.bs2015, which has been removed.

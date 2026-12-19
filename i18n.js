@@ -7,6 +7,8 @@
   const IDX = { en: 0, de: 1, it: 2, fr: 3, ru: 4 };
   // [en, de, it, fr, ru]
   const E = [
+    ['Help', 'Hilfe', 'Aiuto', 'Aide', 'Справка'], ['Close', 'Schließen', 'Chiudi', 'Fermer', 'Закрыть'], ['About', 'Über das Modell', 'Informazioni', 'À propos', 'О модели'],
+    ['Credits and data', 'Quellen und Daten', 'Crediti e dati', 'Crédits et données', 'Источники и данные'],
     ['View', 'Ansicht', 'Vista', 'Vue', 'Вид'],
     ['Minimize / restore', 'Minimieren / Wiederherstellen', 'Riduci / ripristina', 'Réduire / restaurer', 'Свернуть / развернуть'],
     ['Manhattan, stylized 3D model', 'Manhattan, stilisiertes 3D-Modell', 'Manhattan, modello 3D stilizzato', 'Manhattan, modèle 3D stylisé', 'Манхэттен, стилизованная 3D-модель'],
@@ -20,7 +22,7 @@
     ['Labels', 'Beschriftungen', 'Etichette', 'Étiquettes', 'Подписи'],
     ['Traffic (cabs, buses, cars)', 'Verkehr (Taxis, Busse, Autos)', 'Traffico (taxi, autobus, auto)', 'Circulation (taxis, bus, voitures)', 'Транспорт (такси, автобусы, машины)'],
     ['Paths in Central Park', 'Wege im Central Park', 'Sentieri a Central Park', 'Chemins de Central Park', 'Дорожки Центрального парка'],
-    ['Fisheye lens (wide angle, about 118°)', 'Fisheye-Objektiv (Weitwinkel, etwa 118°)', 'Obiettivo fisheye (grandangolo, circa 118°)', 'Objectif fisheye (grand angle, environ 118°)', 'Объектив «рыбий глаз» (широкий угол, около 118°)'],
+    ['Fisheye lens (magnified centre, compressed edges, about 90°)', 'Fisheye-Objektiv (Mitte vergrößert, Rand gestaucht, etwa 90°)', 'Obiettivo fisheye (centro ingrandito, bordi compressi, circa 90°)', 'Objectif fisheye (centre agrandi, bords compressés, environ 90°)', 'Объектив «рыбий глаз» (центр увеличен, края сжаты, около 90°)'],
     ['Navigation:', 'Navigation:', 'Navigazione:', 'Navigation :', 'Управление:'],
     ['drag to look around (up to the zenith), Shift+drag to pan sideways and up/down · scroll or pinch to move forward and back · W/A/S/D or arrows to move, Space/E up, C/Q down, Shift faster · click to fly to a point, double-click to get close, right-click to open that place in Google Earth, click the sky to turn toward it. Buildings block the way; fly low to walk the streets.',
       'Ziehen zum Umsehen (bis zum Zenit), Umschalt+Ziehen zum seitlichen und vertikalen Verschieben · Scrollen oder Zwei-Finger-Zoom zum Vor- und Zurückbewegen · W/A/S/D oder Pfeiltasten zum Gehen, Leertaste/E hoch, C/Q runter, Umschalt schneller · Klick fliegt zu einem Punkt, Doppelklick geht nah heran, Rechtsklick öffnet den Ort in Google Earth, Klick in den Himmel dreht dorthin. Gebäude versperren den Weg; tief fliegen, um durch die Straßen zu gehen.',
@@ -87,8 +89,9 @@
     ['Compass, north indicator', 'Kompass, Nordanzeige', 'Bussola, indicatore del nord', 'Boussole, indicateur du nord', 'Компас, указатель севера'],
     ['N', 'N', 'N', 'N', 'С'],
     ['of', 'von', 'di', 'sur', 'из'],
-    ['You', 'Du', 'Tu', 'Vous', 'Вы'],
-    ['Rider', 'Fahrer', 'Ciclista', 'Coureur', 'Гонщик'],
+    ['You', 'Du', 'Tu', 'Toi', 'Ты'],
+    ['Tom', 'Hans', 'Marco', 'Luc', 'Иван'], ['Sam', 'Lena', 'Sofia', 'Marie', 'Анна'],        // names of the four companions
+    ['Max', 'Karl', 'Luca', 'Paul', 'Олег'], ['Kim', 'Fritz', 'Gino', 'Jean', 'Пётр'],
     ['Finished in', 'Im Ziel nach', 'Arrivo in', 'Arrivée en', 'Финиш за'],
     ['Times Square (LED screens)', 'Times Square (LED-Bildschirme)', 'Times Square (schermi LED)', 'Times Square (écrans LED)', 'Таймс-сквер (LED-экраны)'],
     ['Staten Island Ferry (Whitehall)', 'Staten-Island-Fähre (Whitehall)', 'Traghetto di Staten Island (Whitehall)', 'Ferry de Staten Island (Whitehall)', 'Паром Статен-Айленда (Уайтхолл)'],

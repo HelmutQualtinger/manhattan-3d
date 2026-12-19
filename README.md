@@ -37,7 +37,7 @@ One navigation mode: a first-person camera that moves at any height. Fly low to 
 | Night mode | Panel, "Sky": New York time, speed, light pollution, Messier objects |
 | Night mode by link | `?night=1`, optionally `&time=2026-12-24T22:30` (New York time; `time` alone also switches night mode on) |
 | Fly to a sight by link | `&go=empire_state_building` (or a part of the name: `empire`, `times_square`, `ferry`, `liberty`, `bull`, `rockefeller`, `un`, `wtc`); e.g. `manhattan.html?night=1&go=empire` |
-| Ergometer ride | Panel, "Ergometer ride": one-way ride on a yellow lane from the Whitehall ferry terminal to the northern end of West Harlem (155th Street, 17 km); `&ride=1` starts it on load (demo unless an ergometer answers) |
+| Ergometer ride | Panel, "Ergometer ride": one-way ride on a yellow lane from the Whitehall ferry terminal to the northern end of West Harlem (155th Street, 17 km); `&ride=1` starts it on load, `&ride=sim` starts it straight in simulation mode (no ergometer, arrow keys set the speed) (demo unless an ergometer answers) |
 
 Buildings block the camera below their roofs, and the street is the floor.
 

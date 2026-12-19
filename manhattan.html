@@ -2803,13 +2803,14 @@ const RIDE = (() => {
   }
 
   /* ---- start / stop ---- */
+  const forceSim = new URLSearchParams(location.search).get('ride') === 'sim';   // ?ride=sim: simulation even if an ergometer is reachable
   async function start() {
     if (R.on) return;
     PHYS.m = clamp(+$('rdWeight').value || 88, 30, 200); R.refP = clamp(+$('rdPower').value || 150, 30, 500); R.spread = clamp((+$('rdSpread').value || 0) / 100, 0, 0.4);
     riders.forEach((r, i) => { Object.assign(r, { s: 0, v: 0, P: 0, Pavg: 0, phi: 0, z: i ? clamp(gauss(), -2, 2) : 0, ph: [Math.random() * TAU, Math.random() * TAU], per: [40 + Math.random() * 40, 90 + Math.random() * 60] }); });
     Object.assign(R, { camA: null, sweepT: 0, on: true, paused: false, started: false, finished: false, t: 0, power: 0, cad: 0, res: null, hr: 0, sent: null, lastSend: 0, camPos: null, camLook: null, seen: performance.now(), demo: true });
     $('rdState').textContent = ''; bikes.visible = true; TRAFFIC_AVOID.on = true; $('rideHud').hidden = false; $('rhPause').textContent = 'Pause'; $('rhMsg').textContent = '';
-    try { const d = await api('/data?since=999999999'); R.next = d.next; R.demo = false; R.started = false; }       // an ergometer (paired, or the server) answers: live mode
+    try { if (forceSim) throw 0; const d = await api('/data?since=999999999'); R.next = d.next; R.demo = false; R.started = false; }       // an ergometer (paired, or the server) answers: live mode
     catch { R.demo = true; R.started = true; for (const r of riders) r.v = steadyV(r === riders[0] ? R.refP : compP(r, 0), at(GR, 0)); R.simV = riders[0].v; $('rhMsg').textContent = 'Simulation: Up/Down arrow = speed (starts at the speed of the reference power)'; }
     if (!R.demo) { $('rhMsg').textContent = 'Waiting for the first pedal stroke'; await livePoll(); R.timer = setInterval(livePoll, 500); }
     nav.fly = null; nav.keys.clear();

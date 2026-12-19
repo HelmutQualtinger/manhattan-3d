@@ -49,3 +49,11 @@ page (about 45,000 buildings), so visual changes are best checked in a normal br
 - Landmark models are CC BY 4.0: keep `ATTRIBUTION.md` and the credits in the page panel in sync when adding or removing a model. Do not add models with
   NoDerivs or NonCommercial licenses.
 - Do not publish the session transcripts (`Prompt.md`, `Three.js*`); they contain a token.
+
+## Ergometer ride (`RIDE`)
+
+- `BIKE_ROUTE_DM` is the route (island-local decimetres) made by `tools/build_route.py` from the street centrelines; `RIDE` rounds the corners, resamples every 2 m and takes heights from `roadY`. The real gradient is `(roadY - GROUND_Y) / VE`, never the exaggerated height.
+- While `RIDE.on` the main loop calls `RIDE.step()` instead of `stepNav()`; the camera and `nav.yaw/pitch` are set there, so leaving the ride continues from the same view.
+- The physics, the Web Bluetooth code (`BT`, FTMS 0x1826) and the resistance rule are taken from `~/roma/roma3d.html`; keep them in step when one changes.
+- Seen only in node with stubs (`/tmp` harness), not rendering in a browser and not with a real ergometer.
+- Rider model: `rider_data.js` (`window.RIDER_GLB`, base64 GLB, CC BY, see `ATTRIBUTION.md`) replaces the procedural rider when it parses; the model has no legs (cut off in Blender), nodes `WheelF`/`WheelR` roll, the pedalling legs are the procedural ones (`MODELG` hip/bottom bracket/leg lengths), jersey/helmet colours come from `recolour()` on the model texture. Rendered only in a stub scene.

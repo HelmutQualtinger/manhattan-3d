@@ -37,6 +37,7 @@ One navigation mode: a first-person camera that moves at any height. Fly low to 
 | Night mode | Panel, "Sky": New York time, speed, light pollution, Messier objects |
 | Night mode by link | `?night=1`, optionally `&time=2026-12-24T22:30` (New York time; `time` alone also switches night mode on) |
 | Fly to a sight by link | `&go=empire_state_building` (or a part of the name: `empire`, `times_square`, `ferry`, `liberty`, `bull`, `rockefeller`, `un`, `wtc`); e.g. `manhattan.html?night=1&go=empire` |
+| Ergometer ride | Panel, "Ergometer ride": one-way ride on a yellow lane from the Whitehall ferry terminal to the northern end of West Harlem (155th Street, 17 km); `&ride=1` starts it on load (demo unless an ergometer answers) |
 
 Buildings block the camera below their roofs, and the street is the floor.
 
@@ -89,3 +90,17 @@ No license has been chosen for the code yet; all rights are reserved until one i
 ## Brooklyn Bridge
 
 Procedural model (towers with pointed arches, deck with promenade, anchorages, approaches, main cables, suspenders, diagonal stays, night lights on the cables), built in code from the published main dimensions; vertical exaggeration as for the buildings.
+
+## Ergometer ride
+
+A one-way ride from the Whitehall ferry terminal to 155th Street at Frederick Douglass Boulevard, the northern end of West Harlem (about 17 km, route from `tools/build_route.py`: shortest way over the street centrelines with a penalty for turns and for leaving the straight line start-end (keeps it off the shore highways, so it runs up Fifth Avenue), streets whose lane would touch a building footprint are left out, the start is on the street outside the terminal, corners rounded, drawn as a yellow lane).
+
+- **Speed from the ergometer:** the speed follows from the measured power with the physics of the roma project: `P * 0.97 = (0.006 * m * g * cos + m * g * sin + 0.5 * 1.2 * 0.38 * v^2) * v`, with the weight of rider and bike (default 88 kg) and the real gradient of the road (terrain without the 1.5 times vertical exaggeration).
+- **Connect:** *Connect ergometer (Bluetooth)* pairs a Christopeit AX 4000 directly (Web Bluetooth, FTMS; Chrome, Edge or Brave, also on GitHub Pages). Alternatively serve the page from the ergometer server (`uv run ergometer.py --panel --site <this folder>`, then open `http://127.0.0.1:8050/site/manhattan.html?ride=1`). The ergometer accepts only one connection. Without an ergometer the ride is a simulation: the Up/Down arrow keys set the speed (1 km/h per press, 5 with Shift, start at 25 km/h) and the power is calculated from it.
+- **Resistance:** the mean gradient of the next 100 m is scaled onto the levels 7 to 15 (new level only after more than 0.75 levels of change, at most every 3 s), as in roma.
+- **Four more riders** have the same weight and a power scattered round the reference power (normal distribution, spread in per cent, plus slow swings). The table shows order, power, speed and gap.
+- Traffic: vehicles within 9 m of a rider are not drawn during the ride.
+- Camera: a drone 9 m behind and 3.5 m above the rider that swings 25 degrees left and right (18 s period) and follows with a lag; V switches to a high chase view and to the rider's eyes. Keys: P pauses, Esc ends the ride.
+- Not tested with a real ergometer yet; the Bluetooth part is taken over from the roma project.
+
+The riders use a decimated CC BY road-cyclist model (`rider_data.js`, credit in `ATTRIBUTION.md`); the wheels roll and the legs (procedural, two-bone IK) pedal; jersey and helmet colours are recoloured per rider from the model texture.

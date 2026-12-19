@@ -80,3 +80,9 @@ The Milky Way in the night sky is the NASA Scientific Visualization Studio image
 coordinates), https://svs.gsfc.nasa.gov/4851/, credit NASA/Goddard Space Flight Center Scientific Visualization Studio, Gaia DR2: ESA/Gaia/DPAC, Ernie Wright.
 NASA media are not copyrighted. The image was blurred slightly and embedded as `milkyway_data.js`. It is hidden by the "City light pollution" option and
 dimmed by a bright Moon.
+
+## Rider model (Ergometer ride)
+
+"Cyclist - racing position - free 3d printable" by Andy woodhead, https://sketchfab.com/3d-models/cyclist-racing-position-free-3d-printable-f97acacd76be484dbf0243d82f6a1c44,
+licensed CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Changes: cobblestone base, chain and the legs below the hips removed (replaced by procedural pedalling legs), meshes decimated (about 35,000 triangles),
+wheels separated so they can roll, jersey and helmet recoloured per rider, texture reduced to 1024 px WebP; embedded as `rider_data.js`. Companions get a coloured frame. The procedural pedalling rider is kept as fallback if the model cannot be parsed.

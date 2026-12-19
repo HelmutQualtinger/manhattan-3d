@@ -50,6 +50,18 @@
   #panel .skyrow { display: flex; gap: 4px; align-items: center; margin: 3px 0; flex-wrap: wrap; }
   #panel .skyrow button, #panel .skyrow select, #panel .skyrow input { font: inherit; font-size: 12px; background: rgba(255,255,255,0.08); color: var(--panel-fg); border: 1px solid rgba(255,255,255,0.25); border-radius: 4px; padding: 2px 6px; cursor: pointer; color-scheme: dark; }
   #panel h2 { font-size: 13px; margin: 8px 0 2px; font-weight: 600; }
+  #rideHud { position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 6; padding: 8px 12px; border-radius: 6px; background: var(--panel-bg); color: var(--panel-fg);
+    font: 13px/1.4 system-ui, sans-serif; backdrop-filter: blur(4px); min-width: 420px; max-width: calc(100vw - 24px); }
+  #rideHud[hidden] { display: none; }
+  #rideHud .rvals { display: flex; gap: 14px; justify-content: space-between; flex-wrap: wrap; }
+  #rideHud .rvals div { text-align: center; } #rideHud .rvals b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  #rideHud .rvals span { font-size: 11px; color: var(--panel-muted); }
+  #rideHud table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
+  #rideHud td { padding: 1px 6px; } #rideHud td.r { text-align: right; } #rideHud i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+  #rideHud .rbtn { margin-top: 6px; display: flex; gap: 6px; }
+  #rideHud button { font: inherit; font-size: 12px; background: rgba(255,255,255,0.08); color: var(--panel-fg); border: 1px solid rgba(255,255,255,0.25); border-radius: 4px; padding: 2px 8px; cursor: pointer; }
+  #rideBanner { position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 6; padding: 4px 12px; border-radius: 4px; background: rgba(190,30,30,0.9); color: #fff; font: 13px system-ui, sans-serif; }
+  #rideBanner[hidden] { display: none; }
   #compass {
     position: fixed; right: 16px; top: 16px; width: 56px; height: 56px; border-radius: 50%;
     background: var(--panel-bg); color: var(--panel-fg);
@@ -110,13 +122,30 @@
     <label><input type="checkbox" id="optPollution"> City light pollution (only bright stars)</label>
     <p class="hint" id="skyInfo"></p>
   </div>
+  <h2>Ergometer ride</h2>
+  <p class="hint" style="margin:0 0 4px">One-way ride on yellow lane from the Whitehall ferry terminal to the northern end of West Harlem (155th Street, about 17 km). Without an ergometer it is a simulation: the Up/Down arrow keys set the speed (Shift: 5 km/h steps).</p>
+  <div class="skyrow"><label style="display:inline">Weight rider + bike (kg) <input type="number" id="rdWeight" value="88" min="30" max="200" style="width:60px"></label></div>
+  <div class="skyrow"><label style="display:inline">Reference power of the four riders (W) <input type="number" id="rdPower" value="150" min="30" max="500" style="width:60px"></label></div>
+  <div class="skyrow"><label style="display:inline">Scatter of their power (%) <input type="number" id="rdSpread" value="10" min="0" max="40" style="width:50px"></label></div>
+  <div class="skyrow"><button type="button" id="rdBt">Connect ergometer (Bluetooth)</button><button type="button" id="rdStart">Start ride</button></div>
+  <p class="hint" id="rdState" style="margin:2px 0 6px"></p>
   <h2>Sights (detailed models)</h2>
   <div class="sights" id="sightList"></div>
-  <p class="hint">Landmark models (CC BY 4.0, Sketchfab): One World Trade Center and Chrysler Building by NanoRay; Empire State Building by NanoRay; The Dakota by Cristian Rangel (stylized); Guggenheim Museum by vSpline; Charging Bull by gelmi.com.br; Alma Mater by mkturkcan; Statue of Liberty by e-sfera; St Patrick's Cathedral by ishan.bs2015.</p>
+  <p class="hint">Landmark models (CC BY 4.0, Sketchfab): One World Trade Center and Chrysler Building by NanoRay; Empire State Building by NanoRay; The Dakota by Cristian Rangel (stylized); Guggenheim Museum by vSpline; Charging Bull by gelmi.com.br; Alma Mater by mkturkcan; Statue of Liberty by e-sfera; St Patrick's Cathedral by ishan.bs2015. Cyclist model: "Cyclist - racing position - free 3d printable" by Andy woodhead (CC BY 4.0, Sketchfab; base removed, chain removed, decimated, wheels split).</p>
   <p class="hint">Brooklyn Bridge, Rockefeller Center, the UN and the Staten Island ferry terminals and ferries are procedural models (Rockefeller tower and Radio City on the real footprints).</p>
   <p class="hint">Facade textures are procedural (windows; brick, sandstone, concrete or glass assigned by a hash, not from real material data). Building data: NYC Open Data (Building Footprints, Borough Boundaries, Parks, Street Centerline). Road widths are assumed (avenues 24 m, streets 15 m), sidewalks (4.5 m, light concrete) are generated around each footprint; the footpaths, water bodies, meadows and woods of Central Park are &copy; OpenStreetMap contributors (ODbL). Terrain heights: AWS Terrain Tiles (USGS 3DEP and other open elevation data), 20 m grid, exaggerated 1.5&times; like the buildings. The New Jersey shore is hand-drawn. All data is embedded, so the page also opens from file://.</p>
   <p class="hint">One navigation mode: see the notes above.</p>
 </aside>
+<div id="rideBanner" hidden></div>
+<div id="rideHud" hidden>
+  <div class="rvals">
+    <div><b id="rhSpeed">0</b><span>km/h</span></div><div><b id="rhPower">0</b><span>W (3 s)</span></div><div><b id="rhCad">0</b><span>rpm</span></div>
+    <div><b id="rhGrade">0.0</b><span>gradient %</span></div><div><b id="rhRes">&ndash;</b><span>resistance</span></div>
+    <div><b id="rhDist">0.0</b><span id="rhTot">km</span></div><div><b id="rhTime">0:00</b><span>time</span></div>
+  </div>
+  <table id="rhOrder"></table>
+  <div class="rbtn"><button type="button" id="rhPause">Pause</button><button type="button" id="rhCam">Camera</button><button type="button" id="rhEnd">End ride</button><span id="rhMsg" style="margin-left:auto;font-size:11px;color:var(--panel-muted)"></span></div>
+</div>
 <div id="compass" aria-label="Compass, north indicator" role="img"><div class="needle" id="needle"></div><span class="n">N</span></div>
 <div id="error" role="alert"></div>
 <div id="mWin" role="dialog" aria-labelledby="mTitle">
@@ -135,6 +164,7 @@
 </script>
 
 <script src="sights_data.js"></script>
+<script src="rider_data.js"></script>
 <script src="stars_data.js"></script>
 <script src="milkyway_data.js"></script>
 <script src="messier_images.js"></script>
@@ -271,8 +301,9 @@ function roadY(x, u) {
   if (fx < 0 || fu < 0 || fx > TER.nx - 1 || fu > TER.nu - 1) return g;
   const i = Math.min(TER.nx - 2, Math.floor(fx)), j = Math.min(TER.nu - 2, Math.floor(fu)), a = fx - i, b = fu - j, r = ROADZ, w = TER.nx, k = j * w + i;
   const sm = GROUND_Y + ((r[k] * (1 - a) + r[k + 1] * a) * (1 - b) + (r[k + w] * (1 - a) + r[k + w + 1] * a) * b) / 10 / 100 * VE, cap = 0.02 * VE;
-  const y = Math.max(g - cap, Math.min(g + cap, sm)), pw = parkWeight(x, u);
-  return pw ? y + pw * (meshY(x, u) - y) : y;
+  const y0 = Math.max(g - cap, Math.min(g + cap, sm)), pw = parkWeight(x, u), y = pw ? y0 + pw * (meshY(x, u) - y0) : y0;
+  const m = meshY(x, u) - 0.0025;                         // the asphalt lies 0.004 above this: never let the terrain mesh cover it (up to 1.2 m; higher cliffs are left alone)
+  return m > y ? y + Math.min(m - y, 0.012) : y;
 }
 const ringPts = r => { const o = []; for (let i = 0; i < r.length; i += 2) o.push(new THREE.Vector2(r[i] * DM, r[i + 1] * DM)); return o; };
 
@@ -445,16 +476,21 @@ const streetGroup = [];
       const r = Math.abs(bu - au) / L, h = (0.15 + 0.09 * r * r) / 2, ex = (bx - ax) / L * h, eu = (bu - au) / L * h, nx = -eu, nu = ex;
       const park = parkWeight((ax + bx) / 2, (au + bu) / 2) || parkWeight(ax, au) || parkWeight(bx, bu);
       const pieces = Math.max(1, Math.ceil(L / (park ? 0.05 : 0.15)));             // pieces of at most 15 m (park: 5 m) so that the road follows the terrain
-      const strips = park ? 3 : 1;                                                 // park: split across too, so that the road lies on slopes
       for (let q = 0; q < pieces; q++) {
         const f0 = q / pieces, f1 = (q + 1) / pieces, sx = q === 0 ? ex : 0, su = q === 0 ? eu : 0, tx = q === pieces - 1 ? ex : 0, tu = q === pieces - 1 ? eu : 0;
         const p0x = ax + (bx - ax) * f0 - sx, p0u = au + (bu - au) * f0 - su, p1x = ax + (bx - ax) * f1 + tx, p1u = au + (bu - au) * f1 + tu;
         // outside the park level across the road and smooth along it; inside, every corner on the surface
         const y0 = roadY(p0x, p0u), y1 = roadY(p1x, p1u);
+        // outside the park the ribbon is flat across, but where the terrain rises beside the road (cross slope) it would cover the asphalt:
+        // then the ribbon is split across into three strips and every vertex is lifted to 15 cm above the terrain surface
+        let need = false;
+        if (!park) for (const [x, u, y] of [[p0x + nx, p0u + nu, y0], [p0x - nx, p0u - nu, y0], [p1x + nx, p1u + nu, y1], [p1x - nx, p1u - nu, y1], [p0x + nx / 2, p0u + nu / 2, y0], [p0x - nx / 2, p0u - nu / 2, y0], [p1x + nx / 2, p1u + nu / 2, y1], [p1x - nx / 2, p1u - nu / 2, y1]])
+          if (meshY(x, u) + 0.0015 > y + 0.004) { need = true; break; }
+        const strips = park || need ? 3 : 1;                                       // park: split across too, so that the road lies on slopes
         for (let k = 0; k < strips; k++) {
           const b = rp.length / 3, s0 = 1 - 2 * k / strips, s1 = 1 - 2 * (k + 1) / strips;
           for (const [x, u, y] of [[p0x + nx * s0, p0u + nu * s0, y0], [p0x + nx * s1, p0u + nu * s1, y0], [p1x + nx * s1, p1u + nu * s1, y1], [p1x + nx * s0, p1u + nu * s0, y1]])
-            rp.push(x, (park ? roadY(x, u) : y) + 0.004, -u);
+            rp.push(x, park ? roadY(x, u) + 0.004 : Math.max(y + 0.004, meshY(x, u) + 0.0015), -u);
           ri.push(b, b + 1, b + 2, b, b + 2, b + 3);
         }
       }
@@ -478,6 +514,7 @@ const streetGroup = [];
  * so vehicles can overlap. Headlights and tail lights glow in night mode. */
 const TRAFFIC_GLOW = { value: 0 };
 const trafficGroup = new THREE.Group(); content.add(trafficGroup);
+const TRAFFIC_AVOID = { on: false, xs: [0, 0, 0, 0, 0], us: [0, 0, 0, 0, 0], r2: 0.09 * 0.09 };   // during the ergometer ride: vehicles within 9 m of a rider are not drawn
 const stepTraffic = (() => {
   // street graph
   const streets = [];
@@ -651,6 +688,7 @@ const stepTraffic = (() => {
       const th = v.th, c = Math.cos(th), s = Math.sin(th), a = v.T.mesh.instanceMatrix.array, o = v.idx * 16;
       a[o] = c; a[o + 1] = 0; a[o + 2] = -s; a[o + 3] = 0; a[o + 4] = 0; a[o + 5] = 1; a[o + 6] = 0; a[o + 7] = 0;
       a[o + 8] = s; a[o + 9] = 0; a[o + 10] = c; a[o + 11] = 0; a[o + 12] = v.px; a[o + 13] = roadY(v.px, v.pu) + 0.004; a[o + 14] = -v.pu; a[o + 15] = 1;
+      if (TRAFFIC_AVOID.on) for (let k = 0; k < 5; k++) { const ex = v.px - TRAFFIC_AVOID.xs[k], eu = v.pu - TRAFFIC_AVOID.us[k]; if (ex * ex + eu * eu < TRAFFIC_AVOID.r2) { a[o] = a[o + 5] = a[o + 10] = 0; break; } }
     }
     for (const T of types) T.mesh.instanceMatrix.needsUpdate = true;
   };
@@ -829,7 +867,7 @@ const LANDMARKS = [
   { key: 'dakota_building', name: 'The Dakota (stylized model)', lat: 40.77785, lon: -73.97614, heightM: 40, yaw: 0, hx: 0.42, hu: 0.5 },
   { key: 'charging_bull', name: 'Charging Bull (Wall Street)', lat: 40.70557, lon: -74.01341, heightM: 3.4, yaw: 0, hx: 0, hu: 0 },
   { key: 'alma_mater_columbia', name: 'Alma Mater (Columbia University)', lat: 40.80808, lon: -73.96205, heightM: 4.6, yaw: 0, hx: 0, hu: 0 },
-  { key: 'guggenheim_museum', name: 'Guggenheim Museum', lat: 40.78297, lon: -73.95899, heightM: 58.5, yaw: 0, hx: 0.44, hu: 0.29, fitM: 85 },
+  { key: 'guggenheim_museum', name: 'Guggenheim Museum', lat: 40.78288, lon: -73.95899, heightM: 58.5, yaw: 90, hx: 0.23, hu: 0.5, fitM: 70 },   // long axis along Fifth Avenue, tower at the south end, inside the lot east of the avenue
   { key: 'brooklyn_bridge', name: 'Brooklyn Bridge', lat: 40.70609, lon: -73.99691, heightM: 84, yaw: 0, hx: 0, hu: 0, procedural: 'bridge' },
   { key: 'statue_of_liberty', name: 'Statue of Liberty', lat: 40.68920, lon: -74.04450, heightM: 93, yaw: 0, hx: 0.01, hu: 0.01 },
 ];
@@ -2492,9 +2530,385 @@ document.getElementById('optFisheye').addEventListener('change', e => { FISH.on 
 { const v = new URLSearchParams(location.search).get('fisheye');                   // ?fisheye=1 starts with the lens on
   if (v !== null && !/^(0|false|off|no)$/i.test(v)) { const cb = document.getElementById('optFisheye'); cb.checked = true; cb.dispatchEvent(new Event('change')); } }
 
+/* ---------------- Ergometer ride: Whitehall ferry terminal -> northern end of West Harlem, 155th Street (one way, yellow lane) ----------------
+ * The rider's speed comes from the power of a Christopeit AX 4000 (Web Bluetooth FTMS, or the ergometer server of ~/Ergometer on 127.0.0.1:8050),
+ * with mass, gradient, rolling and air resistance as in the roma project: P * eta = (Crr m g cos + m g sin + 1/2 rho CdA v^2) * v.
+ * Without an ergometer the rider holds the reference power (demo). Four more riders have the same mass and a power scattered round the reference.
+ * The resistance follows the mean gradient of the next 100 m, scaled onto the levels 7-15.
+ * BIKE_ROUTE_DM: route over the street centrelines (tools/build_route.py), island-local decimetres. */
+const BIKE_ROUTE_DM = [[4455,1243],[4585,1290],[4609,1363],[4618,1440],[4592,1539],[4554,1632],[4291,2052],[4283,2101],[4284,2116],[4328,2206],[4360,2249],[4347,2301],[4190,2542],[3738,2712],[3523,2842],[3350,3022],[3136,3474],[2792,4333],[2755,4394],[2701,4440],[2750,4635],[2682,5022],[2675,5220],[2753,6148],[3146,12739],[3215,13420],[3862,23950],[778,24727],[131,24864],[27,24908],[-99,25013],[-207,25236],[-409,26132],[-555,26873],[-1540,31461],[-1654,32285],[-1917,33910],[-2073,35486],[-2101,57640],[-2082,58435],[-2081,58893],[-2121,78572],[-2141,79424],[-2232,79608],[-2394,79753],[-2594,79824],[-2903,79860],[-3112,79970],[-3202,80056],[-3276,80157],[-3358,80387],[-3367,80503],[-3330,80711],[-3217,81007],[-3173,81328],[-3242,81801],[-3291,83024],[-3279,83356],[-3222,83682],[-3210,83735],[-3197,83787],[-3100,84091],[-6490,84706],[-7479,84971],[-7609,84962],[-7636,120457],[-7732,120475],[-7816,120525],[-7877,120601],[-7910,120693],[-7900,120810],[-7844,120913],[-7750,120984],[-7635,121009],[-7659,156194],[-7637,157048],[-9302,157047]];
+const RIDE = (() => {
+  const PHYS = { m: 88, crr: 0.006, cda: 0.38, rho: 1.2, eta: 0.97 };
+  const RES_LO = 7, RES_HI = 15, RES_AHEAD = 100, STEP = 2;                  // levels, m, m between route samples
+  const NAMES = ['You', 'Rider 2', 'Rider 3', 'Rider 4', 'Rider 5'], COLS = [0xe02020, 0x2a6fd8, 0x25a244, 0xf08a00, 0x8a3fc4], LANES = [0, -1.2, 1.2, -2.4, 2.4], HCOLS = [0xf4f4f0, 0x161616, 0xffd400, 0xf4f4f0, 0x1fb6c8];
+  const $ = id => document.getElementById(id), TAU = Math.PI * 2;
+  const clamp = THREE.MathUtils.clamp;
+
+  /* ---- route: rounded corners, resampled every 2 m, heights from the road surface ---- */
+  const pts = BIKE_ROUTE_DM.map(p => [p[0] * DM, p[1] * DM]), rounded = [pts[0]];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const a = pts[i - 1], b = pts[i], c = pts[i + 1], l1 = Math.hypot(b[0] - a[0], b[1] - a[1]), l2 = Math.hypot(c[0] - b[0], c[1] - b[1]), d = Math.min(0.14, l1 * 0.45, l2 * 0.45);
+    const A = [b[0] + (a[0] - b[0]) / l1 * d, b[1] + (a[1] - b[1]) / l1 * d], B = [b[0] + (c[0] - b[0]) / l2 * d, b[1] + (c[1] - b[1]) / l2 * d];
+    for (let k = 0; k <= 6; k++) { const t = k / 6, q = 1 - t; rounded.push([q * q * A[0] + 2 * q * t * b[0] + t * t * B[0], q * q * A[1] + 2 * q * t * b[1] + t * t * B[1]]); }
+  }
+  rounded.push(pts[pts.length - 1]);
+  const cum = [0]; for (let i = 1; i < rounded.length; i++) cum.push(cum[i - 1] + Math.hypot(rounded[i][0] - rounded[i - 1][0], rounded[i][1] - rounded[i - 1][1]));
+  const LEN = cum[cum.length - 1] * 100, N = Math.floor(LEN / STEP);           // m, number of 2 m steps
+  const RX = new Float32Array(N + 1), RU = new Float32Array(N + 1), RY = new Float32Array(N + 1), RH = new Float32Array(N + 1), GR = new Float32Array(N + 1);
+  for (let i = 0, j = 0; i <= N; i++) {
+    const c = Math.min(cum[cum.length - 1], i * STEP / 100); while (j < cum.length - 2 && cum[j + 1] < c) j++;
+    const f = (c - cum[j]) / ((cum[j + 1] - cum[j]) || 1);
+    RX[i] = rounded[j][0] + (rounded[j + 1][0] - rounded[j][0]) * f; RU[i] = rounded[j][1] + (rounded[j + 1][1] - rounded[j][1]) * f;
+    RY[i] = roadY(RX[i], RU[i]) + 0.004; RH[i] = (RY[i] - 0.004 - GROUND_Y) / VE * 100;       // RH: real height in m (without the vertical exaggeration)
+  }
+  for (let i = 0; i <= N; i++) { const a = Math.max(0, i - 8), b = Math.min(N, i + 8); GR[i] = clamp((RH[b] - RH[a]) / ((b - a) * STEP), -0.15, 0.15); }
+  const at = (arr, s) => { const f = clamp(s / STEP, 0, N - 0.001), i = Math.floor(f); return arr[i] + (arr[i + 1] - arr[i]) * (f - i); };
+  const gradeAhead = s => (at(RH, Math.min(LEN, s + RES_AHEAD)) - at(RH, s)) / Math.max(10, Math.min(LEN, s + RES_AHEAD) - s);
+  const GA = (() => { const a = []; for (let s = 0; s < LEN - RES_AHEAD; s += STEP * 5) a.push(gradeAhead(s)); a.sort((p, q) => p - q);
+    return [Math.min(a[Math.floor(a.length * 0.02)], -0.01), Math.max(a[Math.floor(a.length * 0.98)], 0.03)]; })();
+  const levelAt = s => { const f = clamp((gradeAhead(s) - GA[0]) / (GA[1] - GA[0]), 0, 1); return RES_LO + f * (RES_HI - RES_LO); };
+
+  /* ---- the yellow lane ---- */
+  // the asphalt (road ribbons, 15 m pieces) lies on RY or, where the terrain rises beside the road, 15 cm above the terrain; between its vertices it can sag
+  // by a few cm against the 2 m samples here, so the lane lies 12 cm above that and the riders stand on the lane
+  const laneY = (x, u, yRoad) => Math.max(yRoad, meshY(x, u) + 0.0015) + 0.0012;
+  { const pos = new Float32Array((N + 1) * 6), idx = [];
+    for (let i = 0; i <= N; i++) {
+      const j = Math.min(N, i + 1), k = Math.max(0, i - 1), dx = RX[j] - RX[k], du = RU[j] - RU[k], h = Math.hypot(dx, du) || 1, nx = -du / h * 0.028, nu = dx / h * 0.028, y = RY[i];
+     
+      pos.set([RX[i] + nx, laneY(RX[i] + nx, RU[i] + nu, RY[i]), -(RU[i] + nu), RX[i] - nx, laneY(RX[i] - nx, RU[i] - nu, RY[i]), -(RU[i] - nu)], i * 6);
+      if (i < N) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffd400, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, depthWrite: false }));
+    m.renderOrder = 1;                         // after the asphalt, before the riders (2): the lane does not write depth, so it can never cut into wheels
+    m.frustumCulled = false; content.add(m);
+  }
+
+  /* ---- bike and rider (built in metres, scaled by 0.01) ---- */
+  /* ---- road bike and rider: built in metres (x forward, y up, z to the right) and scaled by 0.01; the static parts are merged per material ---- */
+  const HIP = [-0.10, 0.955], BB = [0, 0.30], CRANK = 0.17, HIP_Z = 0.085, THIGH = 0.43, CALF = 0.43;
+  const DEFG = { HIP, BB, THIGH, CALF }, MODELG = { HIP: [-0.20, 1.06], BB: [-0.09, 0.30], THIGH: 0.50, CALF: 0.50 };
+  const UP = new THREE.Vector3(0, 1, 0), tq = new THREE.Quaternion(), tm = new THREE.Matrix4(), tv = new THREE.Vector3(), ts = new THREE.Vector3();
+  function capsuleGeo(r0, r1, len, seg = 12) {                                // axis +y from the centre of the lower cap (y = 0) to the centre of the upper cap (y = len)
+    const pts = [];
+    for (let i = 0; i <= 5; i++) { const a = -Math.PI / 2 + i / 5 * Math.PI / 2; pts.push(new THREE.Vector2(Math.cos(a) * r0, Math.sin(a) * r0)); }
+    for (let i = 0; i <= 5; i++) { const a = i / 5 * Math.PI / 2; pts.push(new THREE.Vector2(Math.cos(a) * r1, len + Math.sin(a) * r1)); }
+    return new THREE.LatheGeometry(pts, seg);
+  }
+  function xf(geo, pos, quat, scl) { geo.applyMatrix4(tm.compose(pos, quat || tq.identity(), scl || ts.set(1, 1, 1))); return geo; }
+  const along = (a, b) => tq.clone().setFromUnitVectors(UP, tv.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize());
+  const V = (p) => new THREE.Vector3(p[0], p[1], p[2]);
+  const tube = (a, b, r, seg = 8) => xf(new THREE.CylinderGeometry(r, r, Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), seg), V([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]), along(a, b));
+  const caps = (a, b, r0, r1) => xf(capsuleGeo(r0, r1, Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])), V(a), along(a, b));
+  const ball = (p, r, sx = 1, sy = 1, sz = 1, rz = 0) => xf(new THREE.SphereGeometry(r, 14, 10), V(p), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rz)), new THREE.Vector3(sx, sy, sz));
+  function ik(a, b, l1, l2, side) {                                           // joint between a and b (2D), bent to the side of the normal
+    const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.min(Math.hypot(dx, dy), l1 + l2 - 0.005), h = Math.sqrt(Math.max(0, l1 * l1 - d * d / 4));
+    return [a[0] + dx / 2 - dy / (d || 1) * side * h, a[1] + dy / 2 + dx / (d || 1) * side * h];
+  }
+  function torsoGeo() {                                                       // hip (y = 0) to the shoulder line, an elliptic section, broad at the chest
+    const prof = [[0, 0], [0.10, 0.0], [0.135, 0.06], [0.14, 0.16], [0.132, 0.26], [0.148, 0.36], [0.165, 0.44], [0.15, 0.50], [0.085, 0.545], [0.04, 0.56], [0, 0.565]];
+    return new THREE.LatheGeometry(prof.map(p => new THREE.Vector2(p[0], p[1])), 20);
+  }
+  function jerseyTex(col) {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d'), css = '#' + col.toString(16).padStart(6, '0');
+    g.fillStyle = css; g.fillRect(0, 0, 64, 128); g.fillStyle = '#f4f4f0'; g.fillRect(0, 52, 64, 14); g.fillRect(0, 74, 64, 4); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, 0, 64, 20);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  function makeBike(col, G = DEFG, legCols = {}) {
+    const g = new THREE.Group(), body = new THREE.Group(), L = c => new THREE.MeshLambertMaterial({ color: c });
+    const M = { frame: L(col), steel: L(0x30343a), dark: L(0x16181b), tyre: L(0x0b0b0d), rim: L(0xc6cad0), skin: L(legCols.skin ?? 0xd9a982), jersey: new THREE.MeshLambertMaterial({ map: jerseyTex(col) }), sleeve: L(col), shorts: L(legCols.shorts ?? 0x15171a),
+      shoe: L(0xf2f2ee), glass: new THREE.MeshLambertMaterial({ color: 0x1b2a38 }), helm: L(col), white: L(legCols.sock ?? 0xf4f4f0), glove: L(0x202226) };
+    body.scale.setScalar(0.01); g.add(body);
+    const bag = new Map(); const add = (m, geo) => { if (!bag.has(m)) bag.set(m, []); bag.get(m).push(geo); };
+    // wheels: tyre, rim, hub and 24 spokes in one rolling group each
+    const wheels = [-0.55, 0.55].map((x, wi) => {
+      const w = new THREE.Group(); w.userData.static = true; w.position.set(x, 0.34, 0); body.add(w);
+      w.add(new THREE.Mesh(new THREE.TorusGeometry(0.327, 0.0165, 8, 44), M.tyre));
+      const rg = [new THREE.TorusGeometry(0.308, 0.0105, 6, 44)], hub = new THREE.CylinderGeometry(0.02, 0.02, 0.11, 10); hub.rotateX(Math.PI / 2); rg.push(hub);
+      for (let k = 0; k < 24; k++) { const a = k / 24 * TAU, side = k % 2 ? 0.02 : -0.02; rg.push(tube([0, 0, side], [Math.cos(a) * 0.30, Math.sin(a) * 0.30, 0], 0.0011, 4)); }
+      w.add(new THREE.Mesh(mergeGeometries(rg), M.rim));
+      return w;
+    });
+    const RH = [-0.55, 0.34], FH = [0.55, 0.34], ST = [-0.105, 0.93], HT = [0.425, 0.925], HB = [0.472, 0.635];
+    const P3 = (p, z = 0) => [p[0], p[1], z];
+    // frame (diamond), fork, stays
+    for (const [p, q, r] of [[BB, ST, 0.0185], [ST, HT, 0.0165], [BB, HB, 0.0235], [HT, HB, 0.0225]]) add(M.frame, tube(P3(p), P3(q), r, 10));
+    for (const s of [-1, 1]) {
+      add(M.frame, tube([0, 0.30, 0.05 * s], [-0.55, 0.34, 0.055 * s], 0.011)); add(M.frame, tube([-0.105, 0.90, 0.03 * s], [-0.55, 0.34, 0.055 * s], 0.0095));
+      add(M.frame, tube([0.472, 0.64, 0.045 * s], [0.55, 0.34, 0.055 * s], 0.0125));
+    }
+    add(M.frame, tube([0.472, 0.645, -0.045], [0.472, 0.645, 0.045], 0.016));      // fork crown
+    add(M.steel, tube(P3(ST), [-0.122, 1.01, 0], 0.0135));                         // seat post
+    add(M.steel, tube([0.425, 0.93, 0], [0.466, 1.0, 0], 0.0145));                 // stem
+    add(M.dark, ball([-0.14, 1.02, 0], 0.07, 1.5, 0.30, 0.95));                    // saddle
+    add(M.dark, ball([-0.22, 1.015, 0], 0.03, 1.0, 0.45, 1.0));
+    // handlebar with drops and hoods
+    for (const s of [-1, 1]) {
+      const path = new THREE.CatmullRomCurve3([V([0.466, 1.0, 0]), V([0.468, 1.0, 0.12 * s]), V([0.49, 1.0, 0.20 * s]), V([0.565, 0.99, 0.215 * s]), V([0.605, 0.935, 0.215 * s]), V([0.585, 0.87, 0.215 * s]), V([0.52, 0.84, 0.215 * s])]);
+      add(M.steel, new THREE.TubeGeometry(path, 24, 0.0115, 6)); add(M.dark, caps([0.535, 0.975, 0.215 * s], [0.585, 0.955, 0.215 * s], 0.026, 0.021));
+      add(M.steel, tube([0.575, 0.955, 0.215 * s], [0.56, 0.90, 0.215 * s], 0.005, 4));
+    }
+    // drivetrain
+    add(M.dark, tube([0, 0.395, 0.052], [-0.55, 0.375, 0.052], 0.0042, 4)); add(M.dark, tube([0, 0.205, 0.052], [-0.55, 0.30, 0.052], 0.0042, 4));
+    { const cas = new THREE.CylinderGeometry(0.052, 0.040, 0.05, 14); cas.rotateX(Math.PI / 2); add(M.steel, xf(cas, V([-0.55, 0.34, 0.04]))); }
+    add(M.steel, tube([-0.555, 0.30, 0.055], [-0.585, 0.235, 0.055], 0.011)); add(M.steel, ball([-0.585, 0.225, 0.055], 0.017));
+    add(M.white, caps([0.20, 0.545, 0.0], [0.255, 0.43, 0.0], 0.026, 0.023));      // bottle on the down tube
+    add(M.dark, tube([0.10, 0.35, 0.0], [0.115, 0.40, 0.0], 0.006));
+    // rider, static upper body
+    const hipP = [HIP[0], HIP[1], 0], shoP = [0.34, 1.245, 0], tdir = along(hipP, shoP);
+    add(M.jersey, xf(torsoGeo(), V(hipP), tdir, new THREE.Vector3(0.78, 1, 1.28)));
+    add(M.shorts, ball([-0.115, 0.95, 0], 0.115, 1.0, 0.82, 1.55));
+    const SZ = 0.19;
+    for (const s of [-1, 1]) {
+      const S = [0.34, 1.235, SZ * s], Hd = [0.585, 0.965, 0.215 * s], E2 = ik([S[0], S[1]], [Hd[0], Hd[1]], 0.30, 0.27, -1), E = [E2[0], E2[1], 0.235 * s];
+      add(M.sleeve, ball(S, 0.062)); add(M.sleeve, caps(S, E, 0.052, 0.043)); add(M.skin, ball(E, 0.04)); add(M.skin, caps(E, [Hd[0] - 0.03, Hd[1] + 0.025, Hd[2]], 0.04, 0.032));
+      add(M.glove, ball([Hd[0], Hd[1], Hd[2]], 0.04, 1.15, 0.8, 0.95));
+    }
+    add(M.skin, caps([0.37, 1.30, 0], [0.43, 1.385, 0], 0.045, 0.04));            // neck
+    add(M.skin, ball([0.46, 1.455, 0], 0.095, 1.12, 1.16, 0.96));                   // head
+    add(M.skin, ball([0.44, 1.45, 0.093], 0.025, 0.7, 1.3, 0.5)); add(M.skin, ball([0.44, 1.45, -0.093], 0.025, 0.7, 1.3, 0.5));   // ears
+    add(M.skin, ball([0.555, 1.44, 0], 0.022, 1.2, 1.4, 0.9));                      // nose
+    { const sh = new THREE.SphereGeometry(0.122, 18, 12, 0, TAU, 0, Math.PI * 0.60); add(M.helm, xf(sh, V([0.405, 1.505, 0]), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -0.30)), new THREE.Vector3(1.55, 0.95, 1.06)));
+      for (const z of [-0.05, 0, 0.05]) add(M.dark, ball([0.45, 1.575, z], 0.02, 2.4, 0.4, 0.5));    // vents
+      }
+    add(M.glass, ball([0.54, 1.475, 0], 0.07, 0.38, 0.5, 1.55));                    // sunglasses
+    add(M.dark, tube([0.535, 1.48, 0.085], [0.47, 1.48, 0.098], 0.006)); add(M.dark, tube([0.535, 1.48, -0.085], [0.47, 1.48, -0.098], 0.006));
+    for (const [m, list] of bag) { const mesh = new THREE.Mesh(mergeGeometries(list), m); mesh.userData.static = true; body.add(mesh); }
+    // chainring and cranks (turn with the pedals)
+    const ring = new THREE.Group(); ring.position.set(G.BB[0], G.BB[1], 0.078); body.add(ring);
+    { const cg = new THREE.CylinderGeometry(0.10, 0.10, 0.006, 38); cg.rotateX(Math.PI / 2); const rr = [cg]; for (let k = 0; k < 5; k++) rr.push(tube([0, 0, 0], [Math.cos(k * TAU / 5) * 0.09, Math.sin(k * TAU / 5) * 0.09, 0], 0.007, 4)); ring.add(new THREE.Mesh(mergeGeometries(rr), M.steel)); }
+    // legs: thigh (shorts), calf with sock, shoe; crank and pedal
+    const legs = [-1, 1].map(s => {
+      const z = HIP_Z * s, th = new THREE.Group(), cf = new THREE.Group(), shoe = new THREE.Group();
+      th.add(new THREE.Mesh(capsuleGeo(0.078, 0.057, G.THIGH), M.shorts));
+      cf.add(new THREE.Mesh(capsuleGeo(0.05, 0.036, G.CALF), M.skin)); { const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.037, 0.04, 0.1, 10), M.white); sock.position.y = G.CALF - 0.04; cf.add(sock); }
+      { const sg = [xf(capsuleGeo(0.042, 0.034, 0.17), V([-0.06, 0, 0]), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -Math.PI / 2)), new THREE.Vector3(1, 1, 1.1)), xf(new THREE.BoxGeometry(0.25, 0.012, 0.08), V([0.03, -0.045, 0]))];
+        shoe.add(new THREE.Mesh(sg[0], M.shoe)); shoe.add(new THREE.Mesh(sg[1], M.dark)); }
+      const crank = new THREE.Mesh(new THREE.BoxGeometry(1, 0.022, 0.016), M.steel), pedal = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.014, 0.07), M.dark);
+      body.add(th, cf, shoe, crank, pedal);
+      return { z, s, th, cf, shoe, crank, pedal };
+    });
+    g.traverse(o => { if (o.isMesh) o.renderOrder = 2; });
+    return { g, body, wheels, legs, ring, G };
+  }
+  function poseBike(b, phi) {
+    const { HIP, BB, THIGH, CALF } = b.G;                                                 // two-bone legs from the hip to the pedals, cranks and chainring turn with the pedals
+    b.ring.rotation.z = -phi;
+    b.legs.forEach((lg, k) => {
+      const a = -phi + k * Math.PI, F = [BB[0] + CRANK * Math.cos(a), BB[1] + CRANK * Math.sin(a)], A = [F[0] - 0.03, F[1] + 0.075];     // pedal and ankle
+      let K = ik(HIP, A, THIGH, CALF, 1); if (K[0] < (HIP[0] + A[0]) / 2) K = ik(HIP, A, THIGH, CALF, -1);
+      const put = (m, p, q, z) => { m.position.set(p[0], p[1], z); m.rotation.z = Math.atan2(-(q[0] - p[0]), q[1] - p[1]); };
+      put(lg.th, HIP, K, lg.z); put(lg.cf, K, A, lg.z);
+      lg.shoe.position.set(F[0] + 0.015, F[1] + 0.045, lg.z * 1.05); lg.shoe.rotation.z = -0.12 - 0.12 * Math.sin(a);
+      lg.pedal.position.set(F[0], F[1], lg.z * 1.12);
+      lg.crank.position.set((BB[0] + F[0]) / 2, (BB[1] + F[1]) / 2, lg.z * 0.95); lg.crank.scale.x = CRANK; lg.crank.rotation.z = a;
+    });
+  }
+  const gauss = () => { let a = 0; while (!a) a = Math.random(); return Math.sqrt(-2 * Math.log(a)) * Math.cos(TAU * Math.random()); };
+  const riders = NAMES.map((name, i) => ({ name, col: COLS[i], lane: LANES[i], bike: window.RIDER_GLB ? makeBike(COLS[i], MODELG, { shorts: 0x8a5632, skin: 0xd9ad8a, sock: HCOLS[i] }) : makeBike(COLS[i]), s: 0, v: 0, P: 0, Pavg: 0, phi: 0, z: 0, ph: [0, 0], per: [50, 110] }));
+  const bikes = new THREE.Group(); bikes.visible = false; content.add(bikes); for (const r of riders) bikes.add(r.bike.g);
+  function recolour(map, col, hcol) {                                         // white jersey and teal helmet of the model texture get the rider's jersey and helmet colour
+    const im = map.image, c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+    const jr = (col >> 16 & 255), jg = (col >> 8 & 255), jb = (col & 255), hr = (hcol >> 16 & 255), hg = (hcol >> 8 & 255), hb = (hcol & 255);
+    for (let k = 0; k < p.length; k += 4) {
+      const r = p[k] / 255, gg = p[k + 1] / 255, b = p[k + 2] / 255, mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), sat = mx ? (mx - mn) / mx : 0;
+      if (sat < 0.18 && mx > 0.55) { const l = Math.min(1, (r + gg + b) / 3 * 1.1); p[k] = jr * l; p[k + 1] = jg * l; p[k + 2] = jb * l; }                                 // jersey
+      else if (sat > 0.25 && b > r * 1.15 && gg > r * 1.1) { const l = Math.min(1, mx * 1.15); p[k] = hr * l; p[k + 1] = hg * l; p[k + 2] = hb * l; }                   // helmet
+    }
+    g.putImageData(d, 0, 0);
+    const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  }
+  if (window.RIDER_GLB) {                                                     // sleek road-bike model (CC BY, see ATTRIBUTION.md) replaces the procedural rider; kept as fallback if parsing fails
+    new GLTFLoader().parse(b64ToBuf(window.RIDER_GLB), '', gltf => {
+      riders.forEach((r, i) => {
+        const m = gltf.scene.clone(true), b = r.bike, tint = new THREE.Color(COLS[i]);
+        m.scale.setScalar(0.01);
+        const wh = [];
+        m.traverse(o => {
+          if (!o.isMesh) return;
+          o.material = o.material.clone(); o.renderOrder = 2; o.frustumCulled = false;
+          if (o.name.startsWith('Bike_Frame') && i > 0) o.material.color.lerp(tint, 0.85);      // companions: coloured frame
+          if (o.name === 'Rider' && o.material.map) o.material.map = recolour(o.material.map, COLS[i], HCOLS[i]);
+        });
+        wh[0] = m.getObjectByName('WheelR'); wh[1] = m.getObjectByName('WheelF');
+        if (wh[0] && wh[1]) { b.body.traverse(o => { if (o.userData.static) o.visible = false; }); b.g.add(m); b.wheels = wh; b.model = m; }
+      });
+    }, err => console.warn('rider model not usable, procedural rider kept', err));
+  }
+
+  /* ---- ergometer: Web Bluetooth (FTMS, as the browser-bt version of the roma project) or the ergometer server ---- */
+  const BT = { on: false, connected: false, cp: null, samples: [], offset: 0, last: {}, queue: Promise.resolve(), hr: 0 };
+  const BT_FIELDS = [[0, 'speed', 2, .01], [1, 'avgSpeed', 2, .01], [2, 'cadence', 2, .5], [3, 'avgCadence', 2, .5], [4, 'distance', 3, 1], [5, 'resistance', 2, 1, true],
+    [6, 'power', 2, 1, true], [7, 'avgPower', 2, 1, true], [8, 'energy', 5, 1], [9, 'heart rate', 1, 1], [10, 'met', 1, .1], [11, 'elapsed', 2, 1], [12, 'remaining', 2, 1]];
+  function btData(ev) {
+    const d = ev.target.value, flags = d.getUint16(0, true), x = {}; let o = 2;
+    for (const [bit, name, size, scale, signed] of BT_FIELDS) {
+      if (bit === 0 ? flags & 1 : !(flags & 1 << bit)) continue;
+      if (o + size > d.byteLength) break;
+      if (size <= 2) x[name] = scale * (size === 1 ? d.getUint8(o) : signed ? d.getInt16(o, true) : d.getUint16(o, true));
+      o += size;
+    }
+    if (BT.hr > 0) x['heart rate'] = BT.hr;
+    Object.assign(BT.last, x); BT.samples.push(x); if (BT.samples.length > 20) BT.samples.shift();
+  }
+  const btWrite = bytes => BT.queue = BT.queue.then(() => BT.cp && BT.cp.writeValueWithResponse(new Uint8Array(bytes))).catch(e => console.warn('BT write', e));
+  async function btResistance(level) {                                         // level x 10 (sint16); the AX 4000 can land one level beside: remember the difference and correct
+    const send = l => btWrite([0x04, Math.round(Math.max(l, 0) * 10) & 255, Math.round(Math.max(l, 0) * 10) >> 8]);
+    await send(level + BT.offset);
+    setTimeout(() => { const got = BT.last.resistance; if (got === undefined || got === level) return; BT.offset = Math.min(Math.max(BT.offset + level - got, -2), 2); send(level + BT.offset); }, 1500);
+  }
+  const btApi = (path, body) => { if (path.startsWith('/data')) return { connected: BT.connected, next: 0, samples: BT.samples.splice(0) }; if (path === '/resistance') btResistance(body.level); return {}; };
+  async function btOpen(dev) {
+    const srv = await dev.gatt.connect(), ftms = await srv.getPrimaryService(0x1826), data = await ftms.getCharacteristic(0x2ad2);
+    data.addEventListener('characteristicvaluechanged', btData); await data.startNotifications();
+    BT.cp = await ftms.getCharacteristic(0x2ad9); await BT.cp.startNotifications().catch(() => {});
+    await btWrite([0x00]); await btWrite([0x07]);                              // request control, start
+    try { const hr = await (await srv.getPrimaryService(0x180d)).getCharacteristic(0x2a37);
+      hr.addEventListener('characteristicvaluechanged', ev => { const v = ev.target.value; BT.hr = v.getUint8(0) & 1 ? v.getUint16(1, true) : v.getUint8(1); }); await hr.startNotifications(); } catch { }
+    BT.connected = true;
+  }
+  async function btConnect() {
+    if (!navigator.bluetooth) { alert('This browser has no Web Bluetooth. Use Chrome, Edge or Brave, or serve the page from the ergometer server.'); return; }
+    try {
+      const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [0x1826] }], optionalServices: [0x180d] });
+      await btOpen(dev);
+      dev.addEventListener('gattserverdisconnected', () => { BT.connected = false; $('rdBt').style.outline = ''; });
+      BT.on = true; $('rdBt').style.outline = '2px solid #6fb1e0'; $('rdState').textContent = 'Ergometer connected. Press Start ride, the ride begins with the first pedal stroke.';
+    } catch (e) { if (e.name !== 'NotFoundError') { console.warn(e); alert(e.message || e); } }
+  }
+  const api = (path, body) => BT.on ? Promise.resolve(btApi(path, body)) : fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' })
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+
+  /* ---- ride state ---- */
+  const R = { on: false, paused: false, started: false, demo: true, t: 0, cam: 0, refP: 150, spread: 0.1, power: 0, cad: 0, res: null, hr: 0, seen: 0, next: 0, sent: null, lastSend: 0, timer: null, camPos: null, camLook: null, hudT: 0, finished: false, simV: 25 / 3.6, camA: null };
+  const banner = msg => { const b = $('rideBanner'); b.hidden = !msg; b.textContent = msg || ''; };
+  async function livePoll() {
+    try {
+      const d = await api(`/data?since=${R.next}`); R.next = d.next;
+      const rec = d.samples.filter(x => 'power' in x || 'cadence' in x).slice(-4);
+      if (rec.length) { R.seen = performance.now(); R.power = rec.reduce((a, x) => a + (x.power ?? 0), 0) / rec.length; R.cad = rec.reduce((a, x) => a + (x.cadence ?? 0), 0) / rec.length;
+        R.res = rec[rec.length - 1].resistance ?? R.res; R.hr = rec.findLast(x => x['heart rate'] > 0)?.['heart rate'] ?? R.hr; }
+      if (performance.now() - R.seen > 3000) { R.power = R.cad = 0; banner(d.connected ? 'No data from the ergometer for 3 s' : 'Ergometer not connected'); } else banner('');
+      if (R.started && performance.now() - R.seen > 30000) { R.demo = true; banner('Ergometer lost, the ride goes on as a demo'); }
+      else if (R.demo && rec.some(x => x.cadence > 0) && !R.finished) { R.demo = false; R.sent = null; R.lastSend = 0; }
+      if (R.demo) return;
+      // a new level only when the scaled value is more than 0.75 levels away, at most every 3 s; a level read back 2 or more away from the last one sent counts as lost
+      const lv = levelAt(riders[0].s), want = R.paused ? RES_LO : Math.round(lv);
+      const lost = R.sent !== null && R.res != null && Math.abs(R.res - R.sent) >= 2 && Math.abs(R.res - want) >= 2;
+      if ((lost || want !== R.sent && (R.paused || R.sent === null || Math.abs(lv - R.sent) > 0.75)) && performance.now() - R.lastSend > 3000) { R.sent = want; R.lastSend = performance.now(); await api('/resistance', { level: want }); }
+    } catch { R.power = R.cad = 0; if (R.started) R.demo = true; banner('Ergometer server not reachable'); }
+  }
+
+  /* ---- start / stop ---- */
+  async function start() {
+    if (R.on) return;
+    PHYS.m = clamp(+$('rdWeight').value || 88, 30, 200); R.refP = clamp(+$('rdPower').value || 150, 30, 500); R.spread = clamp((+$('rdSpread').value || 0) / 100, 0, 0.4);
+    riders.forEach((r, i) => { Object.assign(r, { s: 0, v: 0, P: 0, Pavg: 0, phi: 0, z: i ? clamp(gauss(), -2, 2) : 0, ph: [Math.random() * TAU, Math.random() * TAU], per: [40 + Math.random() * 40, 90 + Math.random() * 60] }); });
+    Object.assign(R, { camA: null, sweepT: 0, on: true, paused: false, started: false, finished: false, t: 0, power: 0, cad: 0, res: null, hr: 0, sent: null, lastSend: 0, camPos: null, camLook: null, seen: performance.now(), demo: true });
+    $('rdState').textContent = ''; bikes.visible = true; TRAFFIC_AVOID.on = true; $('rideHud').hidden = false; $('rhPause').textContent = 'Pause'; $('rhMsg').textContent = '';
+    try { const d = await api('/data?since=999999999'); R.next = d.next; R.demo = false; R.started = false; }       // an ergometer (paired, or the server) answers: live mode
+    catch { R.demo = true; R.started = true; for (const r of riders) r.v = steadyV(r === riders[0] ? R.refP : compP(r, 0), at(GR, 0)); R.simV = riders[0].v; $('rhMsg').textContent = 'Simulation: Up/Down arrow = speed (starts at the speed of the reference power)'; }
+    if (!R.demo) { $('rhMsg').textContent = 'Waiting for the first pedal stroke'; await livePoll(); R.timer = setInterval(livePoll, 500); }
+    nav.fly = null; nav.keys.clear();
+  }
+  function stop() {
+    if (!R.on) return;
+    R.on = false; clearInterval(R.timer); if (!R.demo || BT.on) api('/resistance', { level: RES_LO }).catch(() => {});
+    bikes.visible = false; TRAFFIC_AVOID.on = false; $('rideHud').hidden = true; banner('');
+    const dir = new THREE.Vector3(); camera.getWorldDirection(dir); nav.yaw = Math.atan2(-dir.x, -dir.z); nav.pitch = Math.asin(clamp(dir.y, -1, 1)); nav.fly = null; nav.vel.set(0, 0, 0);
+  }
+  $('rdStart').onclick = start; $('rhEnd').onclick = stop; $('rdBt').onclick = btConnect;
+  $('rhPause').onclick = () => { R.paused = !R.paused; $('rhPause').textContent = R.paused ? 'Resume' : 'Pause'; if (R.paused && !R.demo) { R.sent = RES_LO; R.lastSend = performance.now(); api('/resistance', { level: RES_LO }).catch(() => {}); } };
+  $('rhCam').onclick = () => { R.cam = (R.cam + 1) % 3; R.camPos = null; };
+  window.addEventListener('keydown', e => { if (!R.on || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return; if (e.key === 'Escape') stop(); else if (R.demo && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); R.simV = clamp(R.simV + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 5 : 1) / 3.6, 0, 60 / 3.6); } else if (e.key.toLowerCase() === 'p') $('rhPause').onclick(); else if (e.key.toLowerCase() === 'v') $('rhCam').onclick(); });
+
+  /* ---- one frame ---- */
+  const tmpW = new THREE.Vector3(), mA = new THREE.Matrix4(), fwd = new THREE.Vector3(), up = new THREE.Vector3(), rgt = new THREE.Vector3();
+  const fmtT = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+  const powerAtV = (v, g) => { const th = Math.atan(g), W = PHYS.m * 9.81; return (PHYS.crr * W * Math.cos(th) + W * Math.sin(th) + 0.5 * PHYS.rho * PHYS.cda * v * v) * v / PHYS.eta; };
+  const steadyV = (P, g) => { let lo = 0, hi = 25; for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (powerAtV(m, g) < P) lo = m; else hi = m; } return lo; };
+  const compP = (r, t) => Math.max(0, R.refP * (1 + R.spread * (0.75 * r.z + 0.4 * Math.sin(t * TAU / r.per[0] + r.ph[0]) + 0.25 * Math.sin(t * TAU / r.per[1] + r.ph[1])) / 0.82));
+  function physics(r, P, dt) {
+    const th = Math.atan(at(GR, r.s)), W = PHYS.m * 9.81, n = Math.max(1, Math.ceil(dt / 0.02));
+    for (let k = 0; k < n; k++) {
+      const h = dt / n, v = r.v, F = PHYS.crr * W * Math.cos(th) * Math.min(1, v * 4) + W * Math.sin(th) + 0.5 * PHYS.rho * PHYS.cda * v * v;
+      r.v = Math.min(22, Math.max(0, v + (P * PHYS.eta / Math.max(v, 0.3) - F) / (PHYS.m * 1.05) * h));
+    }
+    r.s += r.v * dt;
+  }
+  function place(r) {                                                         // position and attitude of one rider on the route, lane offset to the right
+    const s = Math.min(r.s, LEN - 0.01), i = clamp(Math.floor(s / STEP), 0, N - 1), j = Math.min(N, i + 1);
+    const dx = RX[j] - RX[i], du = RU[j] - RU[i], dy = RY[j] - RY[i], h = Math.hypot(dx, du) || 1, tx = dx / h, tu = du / h;
+    fwd.set(dx, dy, -du).normalize(); rgt.set(tu, 0, tx);                      // right of the direction of travel (scene x, z = -u)
+    up.crossVectors(rgt, fwd).normalize(); rgt.crossVectors(fwd, up);
+    mA.makeBasis(fwd, up, rgt); r.bike.g.quaternion.setFromRotationMatrix(mA);
+    const gx = at(RX, s) + tu * r.lane * 0.01, gu = at(RU, s) - tx * r.lane * 0.01;
+    r.bike.g.position.set(gx, laneY(gx, gu, at(RY, s)) + 0.0001, -gu);   // on the yellow lane (which lies on the asphalt)
+  }
+  function stepRide(dt) {
+    dt = Math.min(dt, 0.1); const you = riders[0], live = !R.demo;
+    if (live && !R.started && R.cad > 0 && !R.paused) R.started = true;       // the race starts with the first pedal stroke
+    const sim = R.paused || !R.started || R.finished ? 0 : dt;
+    R.t += sim;
+    riders.forEach((r, i) => {
+      let P;
+      if (i === 0) P = live ? R.power : R.refP;
+      else P = compP(r, R.t);
+      r.P = P;
+      if (sim > 0) {
+        if (r.s >= LEN) r.v = 0;
+        else if (i === 0 && !live) {                                         // simulation: the arrow keys give the speed, the power follows from the physics
+          r.v += (R.simV - r.v) * (1 - Math.exp(-sim / 1.2)); r.s += r.v * sim;
+          const th = Math.atan(at(GR, r.s)), v = r.v, a = (R.simV - r.v) / 1.2;
+          r.P = P = Math.max(0, (PHYS.crr * PHYS.m * 9.81 * Math.cos(th) * Math.min(1, v * 4) + PHYS.m * 9.81 * Math.sin(th) + 0.5 * PHYS.rho * PHYS.cda * v * v + PHYS.m * 1.05 * a) * v / PHYS.eta);
+        } else physics(r, P, sim);
+        const cad = i === 0 && live ? R.cad : clamp(70 + 0.12 * (P - 150), 55, 110);   // simulation and the others: cadence from the power
+        if (r.v > 0.2 || i === 0 && live) r.phi += cad / 60 * TAU * sim;
+        for (const w of r.bike.wheels) w.rotation.z -= r.v * sim / 0.34;
+      }
+      r.Pavg += (r.P - r.Pavg) * (1 - Math.exp(-dt / 3)); poseBike(r.bike, r.phi); place(r); TRAFFIC_AVOID.xs[i] = r.bike.g.position.x; TRAFFIC_AVOID.us[i] = -r.bike.g.position.z;
+    });
+    if (you.s >= LEN && !R.finished) { R.finished = true; $('rhMsg').textContent = `Finished in ${fmtT(R.t)}`; }
+    // camera 0: drone behind the rider, 9 m back and 3.5 m up, swinging +-25 degrees left and right (period 18 s) and following with a lag; 1: high behind; 2: the rider's eyes
+    const s0 = Math.min(you.s, LEN - 0.01), k = 1 - Math.exp(-dt * 7), ix = clamp(Math.floor(s0 / STEP), 0, N - 1);
+    const hA = Math.atan2(-(RU[ix + 1] - RU[ix]), RX[ix + 1] - RX[ix]);                    // heading in the (x, z) plane of the scene
+    R.camA = R.camA === null ? hA : R.camA + Math.atan2(Math.sin(hA - R.camA), Math.cos(hA - R.camA)) * (1 - Math.exp(-dt * 2.5));
+    R.sweepT = (R.sweepT || 0) + dt;
+    const px = at(RX, s0), pz = -at(RU, s0), py = at(RY, s0);
+    const tmpPos = new THREE.Vector3(), tmpLook = new THREE.Vector3();
+    if (R.cam === 0) {
+      const a = R.camA + 0.44 * Math.sin(R.sweepT * TAU / 18) * Math.min(1, R.sweepT / 4), D = 0.09;
+      tmpPos.set(px - Math.cos(a) * D, 0, pz - Math.sin(a) * D); tmpPos.y = Math.max(py + 0.035, roadY(tmpPos.x, -tmpPos.z) + 0.012);
+      tmpLook.set(px + Math.cos(R.camA) * 0.04, py + 0.011, pz + Math.sin(R.camA) * 0.04);
+    } else if (R.cam === 1) {
+      const s1 = Math.max(0, s0 - 22); tmpPos.set(at(RX, s1), at(RY, s1) + 0.08, -at(RU, s1)); tmpLook.set(px, py + 0.01, pz);
+    } else {
+      const s1 = Math.min(LEN - 0.01, s0 + 15); tmpPos.set(px, py + 0.0145, pz); tmpLook.set(at(RX, s1), at(RY, s1) + 0.012, -at(RU, s1));
+    }
+    if (!R.camPos) { R.camPos = tmpPos.clone(); R.camLook = tmpLook.clone(); } else { R.camPos.lerp(tmpPos, R.cam === 0 ? 1 - Math.exp(-dt * 9) : k); R.camLook.lerp(tmpLook, k); }
+    camera.position.copy(content.localToWorld(R.camPos.clone())); camera.lookAt(content.localToWorld(R.camLook.clone()));
+    camera.near = 0.003; camera.far = 80; camera.updateProjectionMatrix();     // far 8 km: a long range would leave too little depth precision for the lane on the asphalt
+    const dir = new THREE.Vector3(); camera.getWorldDirection(dir); nav.yaw = Math.atan2(-dir.x, -dir.z); nav.pitch = Math.asin(clamp(dir.y, -1, 1));
+    R.hudT -= dt; if (R.hudT <= 0) { R.hudT = 0.25; hud(); }
+  }
+  function hud() {
+    const you = riders[0], g = at(GR, you.s);
+    $('rhSpeed').textContent = (you.v * 3.6).toFixed(1); $('rhPower').textContent = Math.round(you.Pavg); $('rhCad').textContent = Math.round(R.demo ? Math.max(0, Math.min(110, 70 + 0.12 * (you.P - 150))) * (you.v > 0.2) : R.cad);
+    $('rhGrade').textContent = (g * 100).toFixed(1); $('rhRes').textContent = R.demo || R.res == null ? '–' : `${R.res}`;
+    $('rhDist').textContent = (you.s / 1000).toFixed(2); $('rhTot').textContent = `of ${(LEN / 1000).toFixed(1)} km`; $('rhTime').textContent = fmtT(R.t);
+    const order = riders.slice().sort((a, b) => b.s - a.s);
+    $('rhOrder').innerHTML = order.map((r, n) => `<tr><td>${n + 1}</td><td><i style="background:#${r.col.toString(16).padStart(6, '0')}"></i>${r.name}</td><td class="r">${Math.round(r.Pavg)} W</td><td class="r">${(r.v * 3.6).toFixed(1)} km/h</td><td class="r">${r === you ? '' : (r.s - you.s >= 0 ? '+' : '−') + Math.abs(r.s - you.s).toFixed(0) + ' m'}</td></tr>`).join('');
+  }
+  if (new URLSearchParams(location.search).has('ride')) setTimeout(start, 1500);
+  return { get on() { return R.on; }, step: stepRide, stop, start, LEN, route: { RX, RU, RY, GR } };
+})();
+
 renderer.setAnimationLoop(() => {
   const now = performance.now(), wdt = Math.min((now - (window.__wl || now)) / 1000, 0.1); window.__wl = now;
-  stepNav(wdt); needle.style.transform = `rotate(${nav.yaw}rad)`;
+  if (RIDE.on) RIDE.step(wdt); else stepNav(wdt); needle.style.transform = `rotate(${nav.yaw}rad)`;
   stepSky(wdt);
   stepTraffic(wdt);
   stepScreens(now / 1000);

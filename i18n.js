@@ -22,6 +22,7 @@
     ['Labels', 'Beschriftungen', 'Etichette', 'Étiquettes', 'Подписи'],
     ['Traffic (cabs, buses, cars)', 'Verkehr (Taxis, Busse, Autos)', 'Traffico (taxi, autobus, auto)', 'Circulation (taxis, bus, voitures)', 'Транспорт (такси, автобусы, машины)'],
     ['Reflections in the water (skyline, ferry lights)', 'Spiegelungen im Wasser (Skyline, Fährenlichter)', "Riflessi nell'acqua (skyline, luci dei traghetti)", "Reflets dans l'eau (skyline, lumières des ferries)", 'Отражения в воде (силуэт города, огни паромов)'],
+    ['Panther and hyena chase the rider (ride)', 'Panther und Hyäne verfolgen den Fahrer (Fahrt)', 'Pantera e iena inseguono il ciclista (corsa)', 'Panthère et hyène poursuivent le cycliste (course)', 'Пантера и гиена преследуют велосипедиста (заезд)'],
     ['Sound effects (laser, fireworks, rocket)', 'Soundeffekte (Laser, Feuerwerk, Rakete)', 'Effetti sonori (laser, fuochi, razzo)', 'Effets sonores (laser, feu d\'artifice, fusée)', 'Звуковые эффекты (лазер, фейерверк, ракета)'],
     ['Paths in Central Park', 'Wege im Central Park', 'Sentieri a Central Park', 'Chemins de Central Park', 'Дорожки Центрального парка'],
     ['Fisheye lens (magnified centre, compressed edges, about 90°)', 'Fisheye-Objektiv (Mitte vergrößert, Rand gestaucht, etwa 90°)', 'Obiettivo fisheye (centro ingrandito, bordi compressi, circa 90°)', 'Objectif fisheye (centre agrandi, bords compressés, environ 90°)', 'Объектив «рыбий глаз» (центр увеличен, края сжаты, около 90°)'],

@@ -135,6 +135,7 @@
     <label><input type="checkbox" id="optPaths" checked> Paths in Central Park</label>
     <label><input type="checkbox" id="optReflect" checked> Reflections in the water (skyline, ferry lights)</label>
     <label><input type="checkbox" id="optSound" checked> Sound effects (laser, fireworks, rocket)</label>
+    <label><input type="checkbox" id="optPanther" checked> Panther and hyena chase the rider (ride)</label>
     <label><input type="checkbox" id="optFisheye"> Fisheye lens (magnified centre, compressed edges, about 90&deg;)</label>
   </fieldset>
     <h2>Sky</h2>
@@ -172,7 +173,7 @@
 <p>One-way ride on yellow lane from the Whitehall ferry terminal to the Inwood Hill Nature Center at the northern tip of Manhattan (about 22 km). Without an ergometer it is a simulation: the Up/Down arrow keys set the speed (Shift: 5 km/h steps).</p>
 <p>Simulation: Up/Down arrow = speed (starts at the speed of the reference power)</p>
 <h2>Credits and data</h2>
-<p>Landmark models (CC BY 4.0, Sketchfab): One World Trade Center and Chrysler Building by NanoRay; Empire State Building by NanoRay; The Dakota by Cristian Rangel (stylized); Guggenheim Museum by vSpline; Charging Bull by gelmi.com.br; Alma Mater by mkturkcan; Statue of Liberty by e-sfera. Cyclist model: "Cyclist - racing position - free 3d printable" by Andy woodhead (CC BY 4.0, Sketchfab; base removed, chain removed, decimated, wheels split).</p>
+<p>Landmark models (CC BY 4.0, Sketchfab): One World Trade Center and Chrysler Building by NanoRay; Empire State Building by NanoRay; The Dakota by Cristian Rangel (stylized); Guggenheim Museum by vSpline; Charging Bull by gelmi.com.br; Alma Mater by mkturkcan; Statue of Liberty by e-sfera. Cyclist model: "Cyclist - racing position - free 3d printable" by Andy woodhead (CC BY 4.0, Sketchfab; base removed, chain removed, decimated, wheels split). Panther: "black panther" by kenchoo (CC BY 4.0, Sketchfab), after "Panther 3D Model" by ₦₥₵ ฿₵; animation removed, textures reduced, gait made in code. Hyena: "Hyena" by Robert_the_whale (CC BY-NC-SA 4.0, Sketchfab, https://sketchfab.com/3d-models/hyena-c7c1733136824c79b564f9f6c9fc7afa; non-commercial use only; adapted: root motion removed, textures reduced, shared under the same licence).</p>
 <p>Brooklyn Bridge, Rockefeller Center, St. Patrick's Cathedral, Grand Central Terminal, the UN and the Staten Island ferry terminals and ferries are procedural models (Rockefeller tower and Radio City on the real footprints).</p>
 <p>Facade textures are procedural (windows; brick, sandstone, concrete or glass assigned by a hash, not from real material data). Building data: NYC Open Data (Building Footprints, Borough Boundaries, Parks, Street Centerline). Road widths are assumed (avenues 24 m, streets 15 m), sidewalks (4.5 m, light concrete) are generated around each footprint; the footpaths, water bodies, meadows and woods of Central Park are &copy; OpenStreetMap contributors (ODbL). Terrain heights: AWS Terrain Tiles (USGS 3DEP and other open elevation data), 20 m grid, exaggerated 1.5&times; like the buildings. The New Jersey shore is hand-drawn. All data is embedded, so the page also opens from file://.</p>
 </div></aside>
@@ -291,7 +292,7 @@
   document.getElementById('helpBtn').addEventListener('click', () => { help.hidden = !help.hidden; if (!help.hidden) { help.classList.remove('min'); help.querySelector('.fpMin').innerHTML = '&ndash;'; help.style.zIndex = ++z; } });
   help.querySelector('.fpClose').addEventListener('click', () => { help.hidden = true; });
   // display and ride settings: restored after the page script has attached its handlers (DOMContentLoaded), URL switches win
-  const IDS = ['optShadows', 'optStreets', 'optLabels', 'optTraffic', 'optPaths', 'optReflect', 'optSound', 'optFisheye', 'optNight', 'optFlicker', 'optMessier', 'optPollution', 'skySpeed', 'rdWeight', 'rdPower', 'rdSpread'];
+  const IDS = ['optShadows', 'optStreets', 'optLabels', 'optTraffic', 'optPaths', 'optReflect', 'optSound', 'optPanther', 'optFisheye', 'optNight', 'optFlicker', 'optMessier', 'optPollution', 'skySpeed', 'rdWeight', 'rdPower', 'rdSpread'];
   const URLWINS = { optNight: 'night', optFisheye: 'fisheye' }, q = new URLSearchParams(location.search);
   document.addEventListener('DOMContentLoaded', () => {
     for (const id of IDS) {
@@ -306,6 +307,8 @@
 <script src="i18n.js"></script>
 <script src="sights_data.js"></script>
 <script src="rider_data.js"></script>
+<script src="panther_data.js"></script>
+<script src="hyena_data.js"></script>
 <script src="stars_data.js"></script>
 <script src="milkyway_data.js"></script>
 <script src="messier_images.js"></script>
@@ -3018,6 +3021,137 @@ document.getElementById('optFisheye').addEventListener('change', e => { FISH.on 
 { const v = new URLSearchParams(location.search).get('fisheye');                   // ?fisheye=1 starts with the lens on
   if (v !== null && !/^(0|false|off|no)$/i.test(v)) { const cb = document.getElementById('optFisheye'); cb.checked = true; cb.dispatchEvent(new Event('change')); } }
 
+/* ---------------- Panther (Sketchfab "black panther" by kenchoo, CC BY 4.0, panther_data.js): procedural gait ----------------
+ * The model only has a standing clip, so the skeleton is driven here. Speed -> walk / trot / gallop. */
+/* Procedural gait for the Sketchfab panther rig (Biped bone names, units cm, model faces +z, x lateral, y up).
+ * Every driven bone gets an ABSOLUTE orientation = R(yaw about y)·R(pitch about x)·R(roll about z)·restModelQ,
+ * so the head can stay level while the spine flexes. Pitch > 0 swings a hanging limb backwards and lifts a backward-pointing tail. */
+function makePanther(gltf) {
+  const pg = new THREE.Group();
+  const root = gltf.scene;
+  pg.add(root);
+  const B = {}, order = [];
+  root.traverse(n => { if (n.isBone) { B[n.name] = n; order.push(n); } });
+  const rig = B.Bip001.parent;
+  const R = {}, cur = {};
+  const qi = new THREE.Quaternion(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion();
+  for (const b of order) {                                             // rest model-space orientations
+    const pm = (b.parent && R[b.parent.name]) ? R[b.parent.name].mq : new THREE.Quaternion();
+    R[b.name] = { lq: b.quaternion.clone(), mq: pm.clone().multiply(b.quaternion), lp: b.position.clone() };
+  }
+  const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0), AZ = new THREE.Vector3(0, 0, 1);
+  const D = {};                                                        // per-frame drivers: name -> [pitch, yaw, roll]
+  const set = (n, p, y = 0, r = 0) => { D[n] = [p, y, r]; };
+  const sm = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+  const hips = B.Bip001_Pelvis;
+  const st = { phi: 0, g: 0, t: 0, v: 0, hd: 0 };                     // phase, gait blend 0 walk … 2 gallop, time, speed
+  const LEGS = [                                                        // front (F) / hind (H), side sign
+    { F: 1, n: ['Bip001_L_Clavicle', 'Bip001_L_UpperArm', 'Bip001_L_Forearm', 'Bip001_L_Hand', 'Bip001_L_Finger0'], off: [0, 0, 0.1] },
+    { F: 1, n: ['Bip001_R_Clavicle', 'Bip001_R_UpperArm', 'Bip001_R_Forearm', 'Bip001_R_Hand', 'Bip001_R_Finger0'], off: [0.5, 0.5, 0.0] },
+    { F: 0, n: ['Bip001_L_Thigh', 'Bip001_L_Calf', 'Bip001_L_HorseLink', 'Bip001_L_Foot', 'Bip001_L_Toe0'], off: [0.75, 0.5, 0.6] },
+    { F: 0, n: ['Bip001_R_Thigh', 'Bip001_R_Calf', 'Bip001_R_HorseLink', 'Bip001_R_Foot', 'Bip001_R_Toe0'], off: [0.25, 0.0, 0.5] }
+  ];
+  const stride = [1.1, 1.9, 3.6];
+  const lerp3 = (a, g) => g < 1 ? a[0] + (a[1] - a[0]) * g : a[1] + (a[2] - a[1]) * (g - 1);
+  const AMP = { F: [0.30, 0.42, 0.78], H: [0.30, 0.42, 0.85] }, FLX = [0.45, 0.8, 1.25];
+  function pose(dt, v) {
+    st.t += dt;
+    const moving = sm(0.15, 0.6, v);
+    const gTarget = v < 2.2 ? sm(0.3, 2.2, v) : 1 + sm(3.5, 7, v);
+    st.g += (gTarget - st.g) * Math.min(1, dt * 3);
+    const g = st.g;
+    st.phi += dt * Math.PI * 2 * v / lerp3(stride, g);
+    const ph = st.phi, T = st.t;
+    const S = lerp3([1, 1.45, 2.2].map(x => x), g);                    // overall amplitude scale
+    let bounce = 0, hipPitch = 0, chestPitch = 0;
+    // legs
+    for (const L of LEGS) {
+      const p = ((ph / (Math.PI * 2) + lerp3(L.off, g)) % 1 + 1) % 1;
+      const A = lerp3(L.F ? AMP.F : AMP.H, g) * moving, K = lerp3(FLX, g) * moving;
+      const th = -A * Math.cos(Math.PI * 2 * p);                       // + = backwards
+      const sw = Math.max(0, Math.sin(Math.PI * 2 * (p - 0.5)));      // recovery (foot forward, off ground)
+      const lift = Math.pow(sw, 0.8);
+      const n = L.n;
+      if (L.F) {
+        set(n[0], th * 0.35);                                           // shoulder blade
+        set(n[1], th - 0.05);
+        set(n[2], th + K * 0.95 * lift);                                // elbow folds the paw backwards/up
+        set(n[3], th + K * 1.5 * lift - 0.1 * lift);
+        set(n[4], th + K * 1.5 * lift + 0.2 * (1 - lift) * 0.0);
+      } else {
+        set(n[0], th * 1.0 + 0.05);
+        set(n[1], th * 0.9 + K * 0.9 * lift - 0.15 * moving * Math.cos(Math.PI * 2 * p) * 0);
+        set(n[2], th * 0.5 + K * 0.2 * lift);
+        set(n[3], th * 0.3 - K * 0.55 * lift);
+        set(n[4], th * 0.3 - K * 0.5 * lift);
+      }
+    }
+    // spine: arches and gathers once per stride (gallop), little sway at walk
+    const sp = Math.sin(ph) * 0.22 * (g > 1 ? (g - 1) + 0.25 : 0.12 + 0.2 * g) * moving;
+    const sp2 = Math.sin(ph) * 0.1 * moving;
+    bounce = (Math.abs(Math.sin(ph * (g > 1 ? 1 : 2) * 0.5 + 0.7)) - 0.5) * (0.6 + 2.6 * (g / 2)) * 1.4 * moving; // cm
+    const breath = Math.sin(T * 2.2) * 0.012 * (1 - moving);
+    set('Bip001_Pelvis', -0.0 + sp, Math.sin(ph) * 0.03 * moving, 0);
+    const sNames = ['Bip001_Spine', 'Bip001_Spine1', 'Bip001_Spine2', 'Bip001_Spine3'];
+    sNames.forEach((n, i) => set(n, -sp * (0.35 + 0.2 * i) + sp2 * 0.2 + breath, Math.sin(ph + 0.3) * 0.03 * moving, 0));
+    // head: stays level, looks ahead, small nod with stride
+    const nod = Math.sin(ph * 2 + 1) * 0.04 * moving;
+    set('Bip001_Neck', 0.1 + nod * 0.5 + breath, 0);
+    set('Bip001_Neck1', 0.1 + nod * 0.5);
+    set('Bip001_Neck2', 0.0 + nod);
+    set('Bip001_Head', -0.05 + nod + (1 - moving) * 0.04 * Math.sin(T * 0.5), (1 - moving) * 0.35 * Math.sin(T * 0.37));
+    // tail: lifts and trails, S-curves with the stride
+    ['Bone001', 'Bone002', 'Bone003', 'Bone004', 'Bone005', 'Bone006'].forEach((n, i) => {
+      const lift = (0.3 + 0.18 * i) * moving + 0.0;
+      set(n, lift * 0.5 + Math.sin(ph - i * 0.5) * 0.06 * moving, Math.sin(ph * 0.5 + T * 0.4 * (1 - moving) - i * 0.7) * (0.12 + 0.1 * (1 - moving)) , 0);
+    });
+    st.bounce = bounce;
+  }
+  function apply() {
+    for (const b of order) {
+      const nm = b.name;
+      const pm = b.parent && cur[b.parent.name] ? cur[b.parent.name] : qi.identity();
+      if (D[nm]) {
+        const d = D[nm];
+        q1.setFromAxisAngle(AY, d[1]).multiply(q2.setFromAxisAngle(AX, d[0])).multiply(q2.setFromAxisAngle(AZ, d[2])).multiply(R[nm].mq);
+        b.quaternion.copy(pm).invert().multiply(q1);
+      } else b.quaternion.copy(R[nm].lq);
+      cur[nm] = (cur[nm] || new THREE.Quaternion()).copy(pm).multiply(b.quaternion);
+    }
+    B.Bip001.position.set(R.Bip001.lp.x, R.Bip001.lp.y + st.bounce, R.Bip001.lp.z);
+  }
+  function update(dt, v) { pose(dt, v); apply(); }
+  update(0.0001, 0);
+  return { obj: pg, update, st, bones: B };
+}
+
+/* Hyena (Sketchfab "Hyena" by Robert_the_whale): the clip "Take 01" is a gallop, 4 strides in 4.21 s. Its root translation (a sawtooth along the run) is removed
+ * so the page moves the animal; the playback rate follows the speed (3.2 m per stride). Below 0.3 m/s it holds the most gathered frame. */
+function makeHyena(gltf) {
+  const pg = new THREE.Group(), root = gltf.scene; pg.add(root);
+  const clip = gltf.animations[0].clone();
+  clip.tracks = clip.tracks.filter(t => { if (!t.name.endsWith('.position')) return true; const o = root.getObjectByName(t.name.slice(0, -9)); return !!o && o.isBone; });
+  const mx = new THREE.AnimationMixer(root), act = mx.clipAction(clip); act.play();
+  const DUR = clip.duration, STR = DUR / 4, bones = []; root.traverse(o => { if (o.isBone) bones.push(o); });
+  const p = new THREE.Vector3(), c = new THREE.Vector3();
+  let minY = 1e9, bestT = 0, bestS = 1e9; const mean = new THREE.Vector3();
+  pg.updateMatrixWorld(true);
+  for (let i = 0; i < 40; i++) {                                                // scan one stride: lowest point (ground offset) and the most gathered pose
+    const t = i / 40 * STR; mx.setTime(t); pg.updateMatrixWorld(true); c.set(0, 0, 0); const P = bones.map(b => b.getWorldPosition(new THREE.Vector3()));
+    P.forEach(q => { minY = Math.min(minY, q.y); c.add(q); }); c.multiplyScalar(1 / P.length); mean.add(c);
+    const sp = P.reduce((a, q) => a + q.distanceTo(c), 0); if (sp < bestS) { bestS = sp; bestT = t; }
+  }
+  mean.multiplyScalar(1 / 40); root.position.set(-mean.x, -minY + 0.01, -mean.z);                          // the model's origin is metres away from the animal: centre it on the group
+  const st = { t: 0, hold: bestT, v: 0 };
+  function update(dt, v) {
+    st.v = v; const run = v > 0.3 ? 1 : 0;
+    if (run) st.t = (st.t + dt * Math.max(0.35, v / 3.2) * STR) % DUR;
+    mx.setTime(run ? st.t : st.hold);
+  }
+  update(0, 0);
+  return { obj: pg, update, st, setT: t => { st.t = t; mx.setTime(t); }, STR };
+}
+
 /* ---------------- Ergometer ride: Whitehall ferry terminal -> Inwood Hill Nature Center, northern tip of Manhattan (one way, yellow lane) ----------------
  * The rider's speed comes from the power of a Christopeit AX 4000 (Web Bluetooth FTMS, or the ergometer server of ~/Ergometer on 127.0.0.1:8050),
  * with mass, gradient, rolling and air resistance as in the roma project: P * eta = (Crr m g cos + m g sin + 1/2 rho CdA v^2) * v.
@@ -3085,9 +3219,8 @@ const RIDE = (() => {
   }
 
   /* ---- bike and rider (built in metres, scaled by 0.01) ---- */
-  /* ---- road bike and rider: built in metres (x forward, y up, z to the right) and scaled by 0.01; the static parts are merged per material ---- */
-  const HIP = [-0.10, 0.955], BB = [0, 0.30], CRANK = 0.17, HIP_Z = 0.085, THIGH = 0.43, CALF = 0.43;
-  const DEFG = { HIP, BB, THIGH, CALF }, MODELG = { HIP: [-0.20, 1.06], BB: [-0.09, 0.30], THIGH: 0.50, CALF: 0.50 };
+  /* ---- pedalling legs, cranks and chainring (built in metres: x forward, y up, z to the right; scaled by 0.01); frame, wheels and upper body are the CC BY model ---- */
+  const CRANK = 0.17, HIP_Z = 0.085, MODELG = { HIP: [-0.20, 1.06], BB: [-0.09, 0.30], THIGH: 0.50, CALF: 0.50 };
   const UP = new THREE.Vector3(0, 1, 0), tq = new THREE.Quaternion(), tm = new THREE.Matrix4(), tv = new THREE.Vector3(), ts = new THREE.Vector3();
   function capsuleGeo(r0, r1, len, seg = 12) {                                // axis +y from the centre of the lower cap (y = 0) to the centre of the upper cap (y = len)
     const pts = [];
@@ -3099,81 +3232,14 @@ const RIDE = (() => {
   const along = (a, b) => tq.clone().setFromUnitVectors(UP, tv.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize());
   const V = (p) => new THREE.Vector3(p[0], p[1], p[2]);
   const tube = (a, b, r, seg = 8) => xf(new THREE.CylinderGeometry(r, r, Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), seg), V([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]), along(a, b));
-  const caps = (a, b, r0, r1) => xf(capsuleGeo(r0, r1, Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])), V(a), along(a, b));
-  const ball = (p, r, sx = 1, sy = 1, sz = 1, rz = 0) => xf(new THREE.SphereGeometry(r, 14, 10), V(p), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rz)), new THREE.Vector3(sx, sy, sz));
   function ik(a, b, l1, l2, side) {                                           // joint between a and b (2D), bent to the side of the normal
     const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.min(Math.hypot(dx, dy), l1 + l2 - 0.005), h = Math.sqrt(Math.max(0, l1 * l1 - d * d / 4));
     return [a[0] + dx / 2 - dy / (d || 1) * side * h, a[1] + dy / 2 + dx / (d || 1) * side * h];
   }
-  function torsoGeo() {                                                       // hip (y = 0) to the shoulder line, an elliptic section, broad at the chest
-    const prof = [[0, 0], [0.10, 0.0], [0.135, 0.06], [0.14, 0.16], [0.132, 0.26], [0.148, 0.36], [0.165, 0.44], [0.15, 0.50], [0.085, 0.545], [0.04, 0.56], [0, 0.565]];
-    return new THREE.LatheGeometry(prof.map(p => new THREE.Vector2(p[0], p[1])), 20);
-  }
-  function jerseyTex(col) {
-    const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d'), css = '#' + col.toString(16).padStart(6, '0');
-    g.fillStyle = css; g.fillRect(0, 0, 64, 128); g.fillStyle = '#f4f4f0'; g.fillRect(0, 52, 64, 14); g.fillRect(0, 74, 64, 4); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, 0, 64, 20);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-  }
-  function makeBike(col, G = DEFG, legCols = {}) {
-    const g = new THREE.Group(), body = new THREE.Group(), L = c => new THREE.MeshLambertMaterial({ color: c });
-    const M = { frame: L(col), steel: L(0x30343a), dark: L(0x16181b), tyre: L(0x0b0b0d), rim: L(0xc6cad0), skin: L(legCols.skin ?? 0xd9a982), jersey: new THREE.MeshLambertMaterial({ map: jerseyTex(col) }), sleeve: L(col), shorts: L(legCols.shorts ?? 0x15171a),
-      shoe: L(0xf2f2ee), glass: new THREE.MeshLambertMaterial({ color: 0x1b2a38 }), helm: L(col), white: L(legCols.sock ?? 0xf4f4f0), glove: L(0x202226) };
+  function makeBike(col, G = MODELG, legCols = {}) {
+    const g = new THREE.Group(), body = new THREE.Group(), L = c => new THREE.MeshLambertMaterial({ color: c });        // only the pedalling legs, cranks and chainring are made here; frame, wheels and upper body come from the model
+    const M = { steel: L(0x30343a), dark: L(0x16181b), skin: L(legCols.skin ?? 0xd9a982), shorts: L(legCols.shorts ?? 0x15171a), shoe: L(0xf2f2ee), white: L(legCols.sock ?? 0xf4f4f0) };
     body.scale.setScalar(0.01); g.add(body);
-    const bag = new Map(); const add = (m, geo) => { if (!bag.has(m)) bag.set(m, []); bag.get(m).push(geo); };
-    // wheels: tyre, rim, hub and 24 spokes in one rolling group each
-    const wheels = [-0.55, 0.55].map((x, wi) => {
-      const w = new THREE.Group(); w.userData.static = true; w.position.set(x, 0.34, 0); body.add(w);
-      w.add(new THREE.Mesh(new THREE.TorusGeometry(0.327, 0.0165, 8, 44), M.tyre));
-      const rg = [new THREE.TorusGeometry(0.308, 0.0105, 6, 44)], hub = new THREE.CylinderGeometry(0.02, 0.02, 0.11, 10); hub.rotateX(Math.PI / 2); rg.push(hub);
-      for (let k = 0; k < 24; k++) { const a = k / 24 * TAU, side = k % 2 ? 0.02 : -0.02; rg.push(tube([0, 0, side], [Math.cos(a) * 0.30, Math.sin(a) * 0.30, 0], 0.0011, 4)); }
-      w.add(new THREE.Mesh(mergeGeometries(rg), M.rim));
-      return w;
-    });
-    const RH = [-0.55, 0.34], FH = [0.55, 0.34], ST = [-0.105, 0.93], HT = [0.425, 0.925], HB = [0.472, 0.635];
-    const P3 = (p, z = 0) => [p[0], p[1], z];
-    // frame (diamond), fork, stays
-    for (const [p, q, r] of [[BB, ST, 0.0185], [ST, HT, 0.0165], [BB, HB, 0.0235], [HT, HB, 0.0225]]) add(M.frame, tube(P3(p), P3(q), r, 10));
-    for (const s of [-1, 1]) {
-      add(M.frame, tube([0, 0.30, 0.05 * s], [-0.55, 0.34, 0.055 * s], 0.011)); add(M.frame, tube([-0.105, 0.90, 0.03 * s], [-0.55, 0.34, 0.055 * s], 0.0095));
-      add(M.frame, tube([0.472, 0.64, 0.045 * s], [0.55, 0.34, 0.055 * s], 0.0125));
-    }
-    add(M.frame, tube([0.472, 0.645, -0.045], [0.472, 0.645, 0.045], 0.016));      // fork crown
-    add(M.steel, tube(P3(ST), [-0.122, 1.01, 0], 0.0135));                         // seat post
-    add(M.steel, tube([0.425, 0.93, 0], [0.466, 1.0, 0], 0.0145));                 // stem
-    add(M.dark, ball([-0.14, 1.02, 0], 0.07, 1.5, 0.30, 0.95));                    // saddle
-    add(M.dark, ball([-0.22, 1.015, 0], 0.03, 1.0, 0.45, 1.0));
-    // handlebar with drops and hoods
-    for (const s of [-1, 1]) {
-      const path = new THREE.CatmullRomCurve3([V([0.466, 1.0, 0]), V([0.468, 1.0, 0.12 * s]), V([0.49, 1.0, 0.20 * s]), V([0.565, 0.99, 0.215 * s]), V([0.605, 0.935, 0.215 * s]), V([0.585, 0.87, 0.215 * s]), V([0.52, 0.84, 0.215 * s])]);
-      add(M.steel, new THREE.TubeGeometry(path, 24, 0.0115, 6)); add(M.dark, caps([0.535, 0.975, 0.215 * s], [0.585, 0.955, 0.215 * s], 0.026, 0.021));
-      add(M.steel, tube([0.575, 0.955, 0.215 * s], [0.56, 0.90, 0.215 * s], 0.005, 4));
-    }
-    // drivetrain
-    add(M.dark, tube([0, 0.395, 0.052], [-0.55, 0.375, 0.052], 0.0042, 4)); add(M.dark, tube([0, 0.205, 0.052], [-0.55, 0.30, 0.052], 0.0042, 4));
-    { const cas = new THREE.CylinderGeometry(0.052, 0.040, 0.05, 14); cas.rotateX(Math.PI / 2); add(M.steel, xf(cas, V([-0.55, 0.34, 0.04]))); }
-    add(M.steel, tube([-0.555, 0.30, 0.055], [-0.585, 0.235, 0.055], 0.011)); add(M.steel, ball([-0.585, 0.225, 0.055], 0.017));
-    add(M.white, caps([0.20, 0.545, 0.0], [0.255, 0.43, 0.0], 0.026, 0.023));      // bottle on the down tube
-    add(M.dark, tube([0.10, 0.35, 0.0], [0.115, 0.40, 0.0], 0.006));
-    // rider, static upper body
-    const hipP = [HIP[0], HIP[1], 0], shoP = [0.34, 1.245, 0], tdir = along(hipP, shoP);
-    add(M.jersey, xf(torsoGeo(), V(hipP), tdir, new THREE.Vector3(0.78, 1, 1.28)));
-    add(M.shorts, ball([-0.115, 0.95, 0], 0.115, 1.0, 0.82, 1.55));
-    const SZ = 0.19;
-    for (const s of [-1, 1]) {
-      const S = [0.34, 1.235, SZ * s], Hd = [0.585, 0.965, 0.215 * s], E2 = ik([S[0], S[1]], [Hd[0], Hd[1]], 0.30, 0.27, -1), E = [E2[0], E2[1], 0.235 * s];
-      add(M.sleeve, ball(S, 0.062)); add(M.sleeve, caps(S, E, 0.052, 0.043)); add(M.skin, ball(E, 0.04)); add(M.skin, caps(E, [Hd[0] - 0.03, Hd[1] + 0.025, Hd[2]], 0.04, 0.032));
-      add(M.glove, ball([Hd[0], Hd[1], Hd[2]], 0.04, 1.15, 0.8, 0.95));
-    }
-    add(M.skin, caps([0.37, 1.30, 0], [0.43, 1.385, 0], 0.045, 0.04));            // neck
-    add(M.skin, ball([0.46, 1.455, 0], 0.095, 1.12, 1.16, 0.96));                   // head
-    add(M.skin, ball([0.44, 1.45, 0.093], 0.025, 0.7, 1.3, 0.5)); add(M.skin, ball([0.44, 1.45, -0.093], 0.025, 0.7, 1.3, 0.5));   // ears
-    add(M.skin, ball([0.555, 1.44, 0], 0.022, 1.2, 1.4, 0.9));                      // nose
-    { const sh = new THREE.SphereGeometry(0.122, 18, 12, 0, TAU, 0, Math.PI * 0.60); add(M.helm, xf(sh, V([0.405, 1.505, 0]), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -0.30)), new THREE.Vector3(1.55, 0.95, 1.06)));
-      for (const z of [-0.05, 0, 0.05]) add(M.dark, ball([0.45, 1.575, z], 0.02, 2.4, 0.4, 0.5));    // vents
-      }
-    add(M.glass, ball([0.54, 1.475, 0], 0.07, 0.38, 0.5, 1.55));                    // sunglasses
-    add(M.dark, tube([0.535, 1.48, 0.085], [0.47, 1.48, 0.098], 0.006)); add(M.dark, tube([0.535, 1.48, -0.085], [0.47, 1.48, -0.098], 0.006));
-    for (const [m, list] of bag) { const mesh = new THREE.Mesh(mergeGeometries(list), m); mesh.userData.static = true; body.add(mesh); }
     // chainring and cranks (turn with the pedals)
     const ring = new THREE.Group(); ring.position.set(G.BB[0], G.BB[1], 0.078); body.add(ring);
     { const cg = new THREE.CylinderGeometry(0.10, 0.10, 0.006, 38); cg.rotateX(Math.PI / 2); const rr = [cg]; for (let k = 0; k < 5; k++) rr.push(tube([0, 0, 0], [Math.cos(k * TAU / 5) * 0.09, Math.sin(k * TAU / 5) * 0.09, 0], 0.007, 4)); ring.add(new THREE.Mesh(mergeGeometries(rr), M.steel)); }
@@ -3189,7 +3255,7 @@ const RIDE = (() => {
       return { z, s, th, cf, shoe, crank, pedal };
     });
     g.traverse(o => { if (o.isMesh) o.renderOrder = 2; });
-    return { g, body, wheels, legs, ring, G };
+    return { g, body, wheels: [], legs, ring, G };
   }
   function poseBike(b, phi) {
     const { HIP, BB, THIGH, CALF } = b.G;                                                 // two-bone legs from the hip to the pedals, cranks and chainring turn with the pedals
@@ -3205,8 +3271,44 @@ const RIDE = (() => {
     });
   }
   const gauss = () => { let a = 0; while (!a) a = Math.random(); return Math.sqrt(-2 * Math.log(a)) * Math.cos(TAU * Math.random()); };
-  const riders = NAMES.map((name, i) => ({ name, col: COLS[i], lane: LANES[i], bike: window.RIDER_GLB ? makeBike(COLS[i], MODELG, { shorts: 0x8a5632, skin: 0xd9ad8a, sock: HCOLS[i] }) : makeBike(COLS[i]), s: 0, v: 0, P: 0, Pavg: 0, phi: 0, z: 0, ph: [0, 0], per: [50, 110] }));
-  const bikes = new THREE.Group(); bikes.visible = false; content.add(bikes); for (const r of riders) bikes.add(r.bike.g);
+  const riders = NAMES.map((name, i) => ({ name, col: COLS[i], lane: LANES[i], bike: makeBike(COLS[i], MODELG, { shorts: 0x8a5632, skin: 0xd9ad8a, sock: HCOLS[i] }), s: 0, v: 0, P: 0, Pavg: 0, phi: 0, z: 0, ph: [0, 0], per: [50, 110] }));
+  const bikes = new THREE.Group(); bikes.visible = false; content.add(bikes); for (const r of riders) { r.bike.g.visible = false; bikes.add(r.bike.g); }      // a rider is shown only once the model is attached
+  /* ---- panther and hyena: they wait at the start, set off once you are 3 m ahead and then keep 3 m behind you, the panther a little to the left, the hyena to the right; they stand when you stop ---- */
+  const mkAnimal = () => ({ g: new THREE.Group(), P: null, s: 0, v: 0, qInit: false, qT: new THREE.Quaternion(), mA: new THREE.Matrix4(), f: new THREE.Vector3(), u: new THREE.Vector3(), l: new THREE.Vector3() });
+  const PAN = mkAnimal(), HYE = mkAnimal();
+  for (const A of [PAN, HYE]) { A.g.visible = false; content.add(A.g); }
+  function loadAnimal(A, glb, make, scale, tag) {
+    if (!glb) return;
+    try { new GLTFLoader().parse(b64ToBuf(glb), '', gltf => { try {
+      A.P = make(gltf); A.g.add(A.P.obj); A.g.scale.setScalar(scale);                         // metres -> scene units (1 unit = 100 m), a little larger than life so they read from the saddle
+      A.P.obj.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; const m = o.material; m.emissiveIntensity = Math.min(m.emissiveIntensity, 0.1); if (tag === 'panther') m.roughness = Math.max(m.roughness, 0.65); } });
+    } catch (e) { console.warn(tag + ' model', e); } }, e => console.warn(tag, e)); } catch (e) { console.warn(tag, e); }
+  }
+  loadAnimal(PAN, window.PANTHER_GLB, makePanther, 0.013, 'panther');
+  loadAnimal(HYE, window.HYENA_GLB, makeHyena, 0.011, 'hyena');
+  function putAnimal(A, s, lat, dt) {                                                        // on the route, lat metres to the right of the lane centre, heading and slope from the route
+    const W = 4, s0 = Math.max(0, s - W), s1 = Math.min(LEN - 0.01, s + W);
+    const dx = at(RX, s1) - at(RX, s0), du = at(RU, s1) - at(RU, s0), dy = at(RY, s1) - at(RY, s0), h = Math.hypot(dx, du) || 1, tx = dx / h, tu = du / h;
+    A.f.set(dx, dy, -du).normalize(); A.u.set(0, 1, 0); A.l.crossVectors(A.u, A.f).normalize(); A.u.crossVectors(A.f, A.l);
+    A.mA.makeBasis(A.l, A.u, A.f); A.qT.setFromRotationMatrix(A.mA);                         // the models face +z, +x is their left side
+    if (A.qInit) A.g.quaternion.slerp(A.qT, 1 - Math.exp(-dt * 8)); else { A.g.quaternion.copy(A.qT); A.qInit = true; }
+    const gx = at(RX, s) + tu * lat * 0.01, gu = at(RU, s) - tx * lat * 0.01;
+    A.g.position.set(gx, laneY(gx, gu, at(RY, s)) - 0.0004, -gu);
+  }
+  function stepPanther(dt) {
+    const sw = $('optPanther'), en = R.on && (!sw || sw.checked), you = riders[0];
+    PAN.g.visible = en && !!PAN.P; HYE.g.visible = en && !!HYE.P; if (!en) return;
+    if (you.s < 0.5 || R.t === 0) { PAN.s = 0; PAN.v = 0; }
+    else {
+      const e = you.s - 3 - PAN.s, vd = e > 0 || PAN.v > 0.05 ? Math.max(0, Math.min(22, you.v + e * 1.0)) : 0;
+      PAN.v += Math.max(-8 * dt, Math.min(6 * dt, vd - PAN.v)); PAN.s = Math.min(LEN - 0.01, PAN.s + PAN.v * dt);
+    }
+    if (PAN.P) { putAnimal(PAN, PAN.s, -0.55, dt); PAN.P.update(dt, PAN.v); }
+    if (HYE.P) {                                                                              // runs beside the panther, drifting a little forwards and back
+      HYE.s = Math.max(0, Math.min(LEN - 0.01, PAN.s + (PAN.v > 0.3 ? 0.3 * Math.sin(R.t * 0.35) - 0.1 : 0))); HYE.v = PAN.v;
+      putAnimal(HYE, HYE.s, 0.55, dt); HYE.P.update(dt, HYE.v);
+    }
+  }
   function recolour(map, col, hcol) {                                         // white jersey and teal helmet of the model texture get the rider's jersey and helmet colour
     const im = map.image, c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
     const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
@@ -3220,7 +3322,7 @@ const RIDE = (() => {
     g.putImageData(d, 0, 0);
     const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
   }
-  if (window.RIDER_GLB) {                                                     // sleek road-bike model (CC BY, see ATTRIBUTION.md) replaces the procedural rider; kept as fallback if parsing fails
+  if (window.RIDER_GLB) {                                                     // road-bike and rider model (CC BY, see ATTRIBUTION.md); the riders stay hidden until it is parsed
     new GLTFLoader().parse(b64ToBuf(window.RIDER_GLB), '', gltf => {
       riders.forEach((r, i) => {
         const m = gltf.scene.clone(true), b = r.bike, tint = new THREE.Color(COLS[i]);
@@ -3233,9 +3335,9 @@ const RIDE = (() => {
           if (o.name === 'Rider' && o.material.map) o.material.map = recolour(o.material.map, COLS[i], HCOLS[i]);
         });
         wh[0] = m.getObjectByName('WheelR'); wh[1] = m.getObjectByName('WheelF');
-        if (wh[0] && wh[1]) { b.body.traverse(o => { if (o.userData.static) o.visible = false; }); b.g.add(m); b.wheels = wh; b.model = m; }
+        if (wh[0] && wh[1]) { b.g.add(m); b.wheels = wh; b.model = m; b.g.visible = true; }
       });
-    }, err => console.warn('rider model not usable, procedural rider kept', err));
+    }, err => console.warn('rider model not usable, no riders shown', err));
   }
 
   /* ---- ergometer: Web Bluetooth (FTMS, as the browser-bt version of the roma project) or the ergometer server ---- */
@@ -3282,23 +3384,24 @@ const RIDE = (() => {
     .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
 
   /* ---- ride state ---- */
-  const R = { log: [], kj: 0, logT: 0, on: false, paused: false, started: false, demo: true, t: 0, cam: 0, refP: 150, spread: 0.1, power: 0, cad: 0, res: null, hr: 0, seen: 0, next: 0, sent: null, lastSend: 0, timer: null, camPos: null, camLook: null, hudT: 0, finished: false, simV: 25 / 3.6, camA: null };
+  const R = { log: [], kj: 0, logT: 0, on: false, paused: false, started: false, demo: true, t: 0, cam: 0, refP: 150, spread: 0.1, power: 0, cad: 0, res: null, hr: 0, seen: 0, next: 0, sent: null, lastSend: 0, timer: null, camPos: null, camLook: null, hudT: 0, finished: false, simV: 25 / 3.6, liveV: 0, camA: null };
   const banner = msg => { const b = $('rideBanner'); b.hidden = !msg; b.textContent = msg ? tr(msg) : ''; };
+  const toDemo = () => { if (!R.demo) { R.demo = true; R.simV = R.liveV; } };      // ergometer lost: go on at the speed of the last data (not the one after coasting without power); only on the change, so the arrow keys keep working
   async function livePoll() {
     try {
       const d = await api(`/data?since=${R.next}`); R.next = d.next;
       const rec = d.samples.filter(x => 'power' in x || 'cadence' in x).slice(-4);
-      if (rec.length) { R.seen = performance.now(); R.power = rec.reduce((a, x) => a + (x.power ?? 0), 0) / rec.length; R.cad = rec.reduce((a, x) => a + (x.cadence ?? 0), 0) / rec.length;
+      if (rec.length) { R.seen = performance.now(); R.liveV = riders[0].v; R.power = rec.reduce((a, x) => a + (x.power ?? 0), 0) / rec.length; R.cad = rec.reduce((a, x) => a + (x.cadence ?? 0), 0) / rec.length;
         R.res = rec[rec.length - 1].resistance ?? R.res; R.hr = rec.findLast(x => x['heart rate'] > 0)?.['heart rate'] ?? R.hr; }
       if (performance.now() - R.seen > 3000) { R.power = R.cad = 0; banner(d.connected ? 'No data from the ergometer for 3 s' : 'Ergometer not connected'); } else banner('');
-      if (R.started && performance.now() - R.seen > 30000) { R.demo = true; banner('Ergometer lost, the ride goes on as a demo'); }
+      if (R.started && performance.now() - R.seen > 30000) { toDemo(); banner('Ergometer lost, the ride goes on as a demo'); }
       else if (R.demo && rec.some(x => x.cadence > 0) && !R.finished) { R.demo = false; R.sent = null; R.lastSend = 0; }
       if (R.demo) return;
       // a new level only when the scaled value is more than 0.75 levels away, at most every 3 s; a level read back 2 or more away from the last one sent counts as lost
       const lv = levelAt(riders[0].s), want = R.paused ? RES_LO : Math.round(lv);
       const lost = R.sent !== null && R.res != null && Math.abs(R.res - R.sent) >= 2 && Math.abs(R.res - want) >= 2;
       if ((lost || want !== R.sent && (R.paused || R.sent === null || Math.abs(lv - R.sent) > 0.75)) && performance.now() - R.lastSend > 3000) { R.sent = want; R.lastSend = performance.now(); await api('/resistance', { level: want }); }
-    } catch { R.power = R.cad = 0; if (R.started) R.demo = true; banner('Ergometer server not reachable'); }
+    } catch { R.power = R.cad = 0; if (R.started) toDemo(); banner('Ergometer server not reachable'); }
   }
 
   /* ---- start / stop ---- */
@@ -3309,7 +3412,7 @@ const RIDE = (() => {
     riders.forEach((r, i) => { Object.assign(r, { qInit: false, s: 0, v: 0, P: 0, Pavg: 0, phi: 0, z: i ? clamp(gauss(), -2, 2) : 0, ph: [Math.random() * TAU, Math.random() * TAU], per: [40 + Math.random() * 40, 90 + Math.random() * 60] }); });
     R.log = []; R.kj = 0; R.logT = 0;
     Object.assign(R, { camA: null, sweepT: 0, on: true, paused: false, started: false, finished: false, t: 0, power: 0, cad: 0, res: null, hr: 0, sent: null, lastSend: 0, camPos: null, camLook: null, seen: performance.now(), demo: true });
-    $('rdState').textContent = ''; bikes.visible = true; TRAFFIC_AVOID.on = true; $('rideHud').hidden = false; $('pDash').hidden = false; $('rhPause').textContent = tr('Pause'); $('rhMsg').textContent = '';
+    $('rdState').textContent = ''; bikes.visible = true; PAN.s = 0; PAN.v = 0; PAN.qInit = HYE.qInit = false; TRAFFIC_AVOID.on = true; $('rideHud').hidden = false; $('pDash').hidden = false; $('rhPause').textContent = tr('Pause'); $('rhMsg').textContent = '';
     try { if (forceSim) throw 0; const d = await api('/data?since=999999999'); R.next = d.next; R.demo = false; R.started = false; }       // an ergometer (paired, or the server) answers: live mode
     catch { R.demo = true; R.started = true; for (const r of riders) r.v = steadyV(r === riders[0] ? R.refP : compP(r, 0), at(GR, 0)); R.simV = riders[0].v; $('rhMsg').textContent = ''; }
     if (!R.demo) { $('rhMsg').textContent = tr('Waiting for the first pedal stroke'); await livePoll(); R.timer = setInterval(livePoll, 500); }
@@ -3328,13 +3431,13 @@ const RIDE = (() => {
   function stop() {
     if (!R.on) return;
     R.on = false; clearInterval(R.timer); if (!R.demo || BT.on) api('/resistance', { level: RES_LO }).catch(() => {});
-    bikes.visible = false; TRAFFIC_AVOID.on = false; $('rideHud').hidden = true; $('pDash').hidden = true; banner('');
+    bikes.visible = false; PAN.g.visible = HYE.g.visible = false; TRAFFIC_AVOID.on = false; $('rideHud').hidden = true; $('pDash').hidden = true; banner('');
     const dir = new THREE.Vector3(); camera.getWorldDirection(dir); nav.yaw = Math.atan2(-dir.x, -dir.z); nav.pitch = Math.asin(clamp(dir.y, -1, 1)); nav.fly = null; nav.vel.set(0, 0, 0);
   }
   window.addEventListener('langchange', () => { if (R.on) { $('rhPause').textContent = tr(R.paused ? 'Resume' : 'Pause'); hud(); } });
   $('rdStart').onclick = start; $('rdLog').onclick = $('rhLog').onclick = saveLog; $('rhEnd').onclick = stop; $('rdBt').onclick = btConnect;
   $('rhPause').onclick = () => { R.paused = !R.paused; $('rhPause').textContent = tr(R.paused ? 'Resume' : 'Pause'); if (R.paused && !R.demo) { R.sent = RES_LO; R.lastSend = performance.now(); api('/resistance', { level: RES_LO }).catch(() => {}); } };
-  $('rhCam').onclick = () => { R.cam = (R.cam + 1) % 5; R.camPos = null; };
+  $('rhCam').onclick = () => { R.cam = (R.cam + 1) % 6; R.camPos = null; };
   window.addEventListener('keydown', e => { if (!R.on || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return; if (e.key === 'Escape') stop(); else if (R.demo && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); R.simV = clamp(R.simV + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 5 : 1) / 3.6, 0, 60 / 3.6); } else if (e.key.toLowerCase() === 'p') $('rhPause').onclick(); else if (e.key.toLowerCase() === 'v') $('rhCam').onclick(); });
 
   /* ---- one frame ---- */
@@ -3432,6 +3535,7 @@ const RIDE = (() => {
       }
       r.Pavg += (r.P - r.Pavg) * (1 - Math.exp(-dt / 3)); poseBike(r.bike, r.phi); place(r, dt); TRAFFIC_AVOID.xs[i] = r.bike.g.position.x; TRAFFIC_AVOID.us[i] = -r.bike.g.position.z;
     });
+    try { stepPanther(R.paused ? 0 : dt); } catch (e) { PAN.P = HYE.P = null; PAN.g.visible = HYE.g.visible = false; console.warn('panther stopped', e); }
     if (sim > 0) {                                                            // ride log: one row per second of ride time (same columns as the EUR and Donauinsel logs, plus weight and mode)
       R.kj += you.P * sim / 1000; R.logT += sim;
       if (R.logT >= 1) {
@@ -3444,7 +3548,7 @@ const RIDE = (() => {
     }
     R.dashT = (R.dashT || 0) - dt; if (R.dashT <= 0 && !$('pDash').hidden && !$('pDash').classList.contains('min')) { R.dashT = 0.1; DASH.draw(); }
     if (you.s >= LEN && !R.finished) { R.finished = true; $('rhMsg').textContent = `${tr('Finished in')} ${fmtT(R.t)}`; }
-    // camera 0: drone behind the rider, 9 m back and 3.5 m up, swinging +-25 degrees left and right (period 18 s) and following with a lag; 1-3: further back and higher (22, 45, 90 m), 4: the rider's eyes
+    // camera 0: drone behind the rider, 9 m back and 3.5 m up, swinging +-25 degrees left and right (period 18 s) and following with a lag; 1-3: further back and higher (22, 45, 90 m), 4: the rider's eyes, 5: drone circling the rider
     const s0 = Math.min(you.s, LEN - 0.01), k = 1 - Math.exp(-dt * 7), ix = clamp(Math.floor(s0 / STEP), 0, N - 1);
     const hA = Math.atan2(-(RU[ix + 1] - RU[ix]), RX[ix + 1] - RX[ix]);                    // heading in the (x, z) plane of the scene
     R.camA = R.camA === null ? hA : R.camA + Math.atan2(Math.sin(hA - R.camA), Math.cos(hA - R.camA)) * (1 - Math.exp(-dt * 2.5));
@@ -3458,6 +3562,10 @@ const RIDE = (() => {
     } else if (R.cam < 4) {                                                    // zoom-out stages 1-3: further back and higher; from stage 2 on the view looks over the rider onto the road ahead
       const [back, up, ahead] = [[22, 0.08, 0], [45, 0.25, 12], [90, 0.6, 30]][R.cam - 1], s1 = Math.max(0, s0 - back), s2 = Math.min(LEN - 0.01, s0 + ahead);
       tmpPos.set(at(RX, s1), at(RY, s1) + up, -at(RU, s1)); tmpLook.set(at(RX, s2), at(RY, s2) + 0.01, -at(RU, s2));
+    } else if (R.cam === 5) {                                                  // stage 5: the drone circles the rider (one lap in 24 s, 14 m out, 4-6 m up, rising and sinking slowly), always looking at the rider
+      R.orbA = (R.orbA || 0) + dt * TAU / 24; const rr = 0.14, hh = 0.05 + 0.015 * Math.sin(R.orbA * 0.5);
+      tmpPos.set(px + Math.cos(R.orbA) * rr, 0, pz + Math.sin(R.orbA) * rr); tmpPos.y = Math.max(py + hh, roadY(tmpPos.x, -tmpPos.z) + 0.02);
+      tmpLook.set(px, py + 0.012, pz);
     } else {
       const s1 = Math.min(LEN - 0.01, s0 + 15), sb = Math.max(0, s0 - 2); tmpPos.set(at(RX, sb), at(RY, sb) + 0.03, -at(RU, sb));      // 3 m high, 2 m behind: looks over the rider's helmet
       tmpLook.set(at(RX, s1), at(RY, s1) + 0.012, -at(RU, s1));
@@ -3753,8 +3861,9 @@ const SFX = (() => {
   return { step(t) {
     if (!ctx) return; const ok = on(); scene.updateMatrixWorld(false);
     for (const k of ['laser', 'rocket', 'jet']) { const F = FX3[k]; if (!F) continue; wp[k] = wp[k] || content.localToWorld(P(F.x, F.u, F.y + 0.3)); }
-    if (FX3.laser && !wp.laserHi) wp.laserHi = content.localToWorld(P(FX3.laser.x, FX3.laser.u, FX3.laser.y + 1.2));
-    const vl = ok && (inView(wp.laserHi) || inView(wp.laser)) ? vol(wp.laser, k_range.laser) : 0, RL = FX3.rocket ? FX3.rocket.L || 0 : 0, vr0 = ok && inView(wp.rocket) ? vol(wp.rocket, k_range.rocket) : 0, vr = ok && RL > 0 ? Math.max(vr0, vol(wp.rocket, 40)) : vr0, tt = ctx.currentTime;
+    if (FX3.laser && !wp.laserPts) wp.laserPts = [1.2, 2.5, 4, 6].map(h => content.localToWorld(P(FX3.laser.x, FX3.laser.u, FX3.laser.y + h)));       // points up the beams (800 m tall): the beams show above the houses although their foot is hidden
+    if (ctx.state === 'suspended') ctx.resume();
+    const vl = ok && (inView(wp.laser) || (wp.laserPts || []).some(inView)) ? vol(wp.laser, k_range.laser) : 0, RL = FX3.rocket ? FX3.rocket.L || 0 : 0, vr0 = ok && inView(wp.rocket) ? vol(wp.rocket, k_range.rocket) : 0, vr = ok && RL > 0 ? Math.max(vr0, vol(wp.rocket, 40)) : vr0, tt = ctx.currentTime;
     loops.laser.gain.setTargetAtTime(0.1 * vl, tt, 0.2); loops.rocket.gain.setTargetAtTime(0.5 * vr * (1 + 7 * RL), tt, 0.3); loops.rocketF.frequency.setTargetAtTime(160 + 1400 * RL, tt, 0.3);       // launch: the rumble swells to a roar
     const vj = ok && inView(wp.jet) ? vol(wp.jet, k_range.jet) : 0; loops.jet.gain.setTargetAtTime(0.3 * vj, tt, 0.3);
     if (vj > 0.02 && t > tSplash) { tSplash = t + 0.08 + Math.random() * 0.3; noise(tt, 0.25 + Math.random() * 0.3, 2500 + Math.random() * 2500, 0.35 * vj, 'bandpass'); }      // splashes

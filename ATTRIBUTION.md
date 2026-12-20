@@ -95,7 +95,23 @@ dimmed by a bright Moon.
 
 "Cyclist - racing position - free 3d printable" by Andy woodhead, https://sketchfab.com/3d-models/cyclist-racing-position-free-3d-printable-f97acacd76be484dbf0243d82f6a1c44,
 licensed CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/). Changes: cobblestone base, chain and the legs below the hips removed (replaced by procedural pedalling legs), meshes decimated (about 35,000 triangles),
-wheels separated so they can roll, jersey and helmet recoloured per rider, texture reduced to 1024 px WebP; embedded as `rider_data.js`. Companions get a coloured frame. The procedural pedalling rider is kept as fallback if the model cannot be parsed.
+wheels separated so they can roll, jersey and helmet recoloured per rider, texture reduced to 1024 px WebP; embedded as `rider_data.js`. Companions get a coloured frame. There is no fallback rider: the riders appear once the model is parsed.
+
+## Panther model (Ergometer ride)
+
+"black panther" by kenchoo, https://sketchfab.com/3d-models/black-panther-7fca11c89cca4362a525c891a8345112, licensed CC BY 4.0
+(http://creativecommons.org/licenses/by/4.0/). The model is a simple animation of "Panther 3D Model" by ₦₥₵ ฿₵ (https://skfb.ly/oQWsU, CC BY 4.0).
+Changes: the animation was removed (the page drives the skeleton itself: walk, trot, gallop), unused buffers dropped, textures re-encoded as 1024 px JPEG;
+embedded as `panther_data.js` by `tools/build_panther_data.py`. It follows the rider during the ride (option "Panther chases the rider").
+
+## Hyena model (Ergometer ride) - the one non-CC-BY asset
+
+"Hyena" by Robert_the_whale, https://sketchfab.com/3d-models/hyena-c7c1733136824c79b564f9f6c9fc7afa, licensed **CC BY-NC-SA 4.0**
+(http://creativecommons.org/licenses/by-nc-sa/4.0/): attribution, **non-commercial use only**, adaptations shared under the same licence.
+Changes: root translation of the gallop clip removed (the page moves the animal and sets the playback rate from the speed), unused buffers dropped,
+texture re-encoded as 1024 px JPEG; embedded as `hyena_data.js` by `tools/build_panther_data.py ... keep`. `hyena_data.js` is therefore itself under
+CC BY-NC-SA 4.0 and this page must stay non-commercial (no ads, no sales, no paid access) while it is included. To make the page usable commercially,
+delete `hyena_data.js` (the page then runs without it) or replace it with a CC BY model.
 
 ## St. Patrick's Cathedral
 

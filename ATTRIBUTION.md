@@ -29,11 +29,12 @@ License text: https://creativecommons.org/licenses/by/4.0/
 
 Vehicles, facade textures, the Moon surface and the launch sound are procedural; none uses third-party assets.
 
-## Messier photographs (NASA / ESA, public domain)
+## Messier photographs (NASA / ESA public domain, plus CC0 and CC BY 4.0)
 
 The photographs in the window that opens when a Messier object is clicked in the night sky come from Wikimedia Commons. Only files whose Commons licence is
-"Public domain" and whose credit names NASA, ESA, STScI or a similar agency are used (`tools/build_messier_images.py` checks both again when it runs).
-They are scaled to 320 px and embedded in `messier_images.js`; the raw downloads are not committed (`data_raw/`). No credit is legally required, it is given anyway.
+"Public domain" and whose credit names NASA, ESA, STScI or a similar agency are used, plus a few photos under CC0 (M7, M48) or CC BY 4.0 (M97, M109) for objects
+without such an image; their credit and licence are shown in the photo window (`tools/build_messier_images.py` checks the licences again when it runs).
+They are scaled to 320 px and embedded in `messier_images.js`; the raw downloads are not committed (`data_raw/`). For the public domain images no credit is legally required, it is given anyway.
 The descriptions are written for this project.
 
 | Object | Commons file | Credit |
@@ -57,6 +58,16 @@ The descriptions are written for this project.
 | M92 | M92 Hubble WikiSky.jpg | en:NASA , en:STScI , en:WikiSky |
 | M106 | Messier 106 visible and infrared composite.jpg | NASA, ESA, the Hubble Heritage Team (STScI/AURA), and R. Gendler (for the Hubble Heritage Team). Acknowledgment: J. GaBany |
 | M107 | Messier 107 Hubble WikiSky.jpg | en:NASA , en:STScI , en:WikiSky |
+| M7 | Messier 7 (52109057649).jpg | Stephen Rahn (CC0) |
+| M48 | Messier 48 (49606671857).jpg | Stephen Rahn from Macon, GA, USA (CC0) |
+| M61 | Messier 61 looks straight into the camera.jpg | ESA/Hubble NASA Acknowledgements: G. Chapdelaine, L. Limatola, and R. Gendler. (Public domain) |
+| M70 | Messier 70 Hubble WikiSky.jpg | en:NASA , en:STScI , en:WikiSky (Public domain) |
+| M85 | Messier 85 Hubble WikiSky.jpg | en:NASA , en:STScI , en:WikiSky (Public domain) |
+| M94 | Messier 94 - GALEX - WIKISKY.png | NASA/JPL-Caltech (Public domain) |
+| M97 | Owl Nebula, M97, NGC 3587 (noao0310a).jpg | Karen Kwitter (Williams College), Ron Downes (STScI), You-Hua Chu (University of Illinois) and NOIRLab/ NSF /AURA (CC BY 4.0) |
+| M102 | Ngc5866 hst big.jpg | NASA, ESA, and The Hubble Heritage Team (STScI/AURA) (Public domain) |
+| M108 | Messier 108 Hubble WikiSky.jpg | en:NASA , en:STScI , en:WikiSky (Public domain) |
+| M109 | M109, NGC 3992 (noao-m109).jpg | NOIRLab/ NSF /AURA (CC BY 4.0) |
 
 ## OpenStreetMap
 
@@ -89,3 +100,7 @@ wheels separated so they can roll, jersey and helmet recoloured per rider, textu
 ## St. Patrick's Cathedral
 
 Built in code (`buildPatrick()` in `manhattan.html`) on the real building footprint from NYC Open Data; no third-party model. It replaces the earlier Sketchfab scan by ishan.bs2015, which has been removed.
+
+## Grand Central Terminal
+
+Built in code (`buildGrandCentral()` in `manhattan.html`) on the real building footprint from NYC Open Data; no third-party model.

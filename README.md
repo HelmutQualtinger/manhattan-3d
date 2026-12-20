@@ -13,6 +13,9 @@ centerlines, ten detailed landmark models, traffic, and an astronomically comput
 - Detailed models of the Empire State Building, One World Trade Center, Chrysler Building, Statue of Liberty,
   St. Patrick's Cathedral, The Dakota (stylized), Charging Bull, Alma Mater (Columbia University) and Guggenheim Museum. They glow yellow
   and can be targeted from the menu.
+- Procedural Grand Central Terminal on the real footprint: 86 m south facade on 42nd Street with three arched windows between paired columns, cornice with the
+- Extras, all procedural: a 120 m jet d'eau in the Reservoir (lit from below in changing colours at night), a Falcon 9 ("Falcon X") on a pad just beyond the end of the ride route, and looping fireworks where the route enters Central Park. Each has an entry in the Sights menu. The rocket lifts off when the rider reaches the finish. The Staten Island ferries are paddle steamers with colour LED strings, a foam wake and reflections; the skyline and the ferry lights are mirrored in the sea (checkbox "Reflections"). Sound effects are synthesised (Web Audio) and play only while the source is in view.
+  Glory of Commerce group and clock, side walls with arched bays and the mansard roof; the arched windows glow at night.
 - Procedural Rockefeller Center (30 Rock in setback tiers on the real footprint, Radio City Music Hall, sunken plaza with ice rink and skaters,
   Prometheus, Christmas tree with lights, flags, Channel Gardens) and the Staten Island Ferry: terminals at Whitehall and St. George with slips,
   and three double-ended ferries sailing between them. Both are simplified models, not photogrammetry.
@@ -20,7 +23,7 @@ centerlines, ten detailed landmark models, traffic, and an astronomically comput
   There are no traffic lights or car-following rules, so vehicles can overlap.
 - A night mode with the Sun, Moon (position, parallax and phase), about 5,000 stars and the 110 Messier objects for a chosen New York time.
 - The Milky Way (NASA SVS Deep Star Maps, public domain) in the night sky; the "Moon" button jumps to the next dark time with the Moon up and looks at it.
-- Clicking a Messier object in the night sky opens a window with a description and, for 19 objects, a public-domain NASA/ESA photograph (`messier_images.js`).
+- Clicking a Messier object in the night sky opens a window with a description and, for 29 objects, an embedded photograph from Wikimedia Commons (NASA/ESA public domain, a few CC0 or CC BY 4.0; credit and licence are shown, `messier_images.js`). 81 more load from the Huchenfeld Observatory.
   Windows switch on and off at random, and vehicles have headlights.
 
 ## Controls

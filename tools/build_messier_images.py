@@ -3,7 +3,7 @@
 
 Usage: python3 -I tools/build_messier_images.py [OUT.js]
 For every file in FILES the script asks the Commons API for licence and credit again and keeps the image only if the licence is
-public domain and the credit names NASA, ESA, STScI, JPL, Hubble or a similar agency. Downloads are untrusted: the magic bytes are checked,
+public domain and the credit names NASA, ESA, STScI, JPL, Hubble or a similar agency, or if the licence is CC0 or CC BY 4.0 (then the page shows credit and licence). Downloads are untrusted: the magic bytes are checked,
 files go into a fresh directory under data_raw/messier_img/ and are converted to JPEG (320 px wide) with ImageMagick before they are embedded.
 Output: window.MESSIER_IMG = {"M1": {"d": data URI, "c": credit, "t": Commons file name, "l": licence}, ...}
 """
@@ -31,7 +31,19 @@ FILES = {
     'M92': 'M92_Hubble_WikiSky.jpg',
     'M106': 'Messier_106_visible_and_infrared_composite.jpg',
     'M107': 'Messier_107_Hubble_WikiSky.jpg',
+    # replacements for objects without a photo: public domain agency images, then CC0 / CC BY 4.0 photos (the credit and licence are shown in the window)
+    'M61': 'Messier_61_looks_straight_into_the_camera.jpg',
+    'M70': 'Messier_70_Hubble_WikiSky.jpg',
+    'M85': 'Messier_85_Hubble_WikiSky.jpg',
+    'M94': 'Messier_94_-_GALEX_-_WIKISKY.png',
+    'M102': 'Ngc5866_hst_big.jpg',
+    'M108': 'Messier_108_Hubble_WikiSky.jpg',
+    'M7': 'Messier_7_(52109057649).jpg',
+    'M48': 'Messier_48_(49606671857).jpg',
+    'M97': 'Owl_Nebula,_M97,_NGC_3587_(noao0310a).jpg',
+    'M109': 'M109,_NGC_3992_(noao-m109).jpg',
 }
+FREE = re.compile(r'^(cc0|cc[ -]by 4\.0)$', re.I)
 AGENCY = re.compile(r'NASA|ESA|STScI|Hubble|JPL|Spitzer|Chandra|CXC|GALEX|WISE|Webb', re.I)
 
 
@@ -72,7 +84,8 @@ def main():
             print('skip', m, 'no imageinfo'); continue
         md = ii.get('extmetadata', {})
         lic, cred, art = (clean(md.get(k, {}).get('value', ''), 400) for k in ('LicenseShortName', 'Credit', 'Artist'))
-        if not ('public domain' in lic.lower() or lic.upper().startswith('PD')) or not AGENCY.search(cred + ' ' + art):
+        pd = ('public domain' in lic.lower() or lic.upper().startswith('PD')) and AGENCY.search(cred + ' ' + art)
+        if not (pd or FREE.match(lic.strip())):
             print('skip', m, 'licence/credit not accepted:', lic, '|', cred[:60]); continue
         url = ii.get('thumburl') or ii.get('url')
         if not re.match(r'https://(upload|thumb)\.wikimedia\.org/', url):

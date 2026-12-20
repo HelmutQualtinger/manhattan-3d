@@ -48,13 +48,16 @@
   .fp label { display: flex; align-items: center; gap: 8px; padding: 2px 0; cursor: pointer; }
   .fp input { accent-color: var(--accent); }
   .fp .hint { margin: 8px 0 0; font-size: 12px; }
-  .fp .sights { display: grid; gap: 3px; margin: 4px 0 8px; }
-  .fp .sights button {
-    text-align: left; font: inherit; color: var(--panel-fg); background: rgba(255, 214, 120, 0.10);
-    border: 1px solid rgba(255, 214, 120, 0.35); border-radius: 4px; padding: 3px 8px; cursor: pointer;
-  }
-  .fp .sights button:hover:not(:disabled) { background: rgba(255, 214, 120, 0.25); }
-  .fp .sights button:disabled { opacity: 0.45; cursor: default; }
+  #sightsBtn { pointer-events: auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; font: 600 13px system-ui, sans-serif; color: var(--panel-fg); background: var(--panel-bg); border: 0; border-radius: 6px; padding: 7px 12px; cursor: pointer; backdrop-filter: blur(4px); text-align: left; }
+  #sightsBtn.free { position: fixed; width: auto; min-width: 150px; z-index: 7; }
+  #sightsBtn:hover, #sightsBtn.on { background: rgba(40, 52, 66, 0.94); }
+  #sightMenu { position: fixed; z-index: 9; min-width: 250px; max-height: calc(100vh - 24px); overflow-y: auto; background: rgba(18,24,32,0.96); border-radius: 6px; padding: 4px; box-shadow: 0 4px 16px rgba(0,0,0,0.45); scrollbar-width: thin; }
+  #sightMenu[hidden] { display: none; }
+  #smBar { padding: 4px 10px 6px; margin: 0 0 3px; font: 600 12px system-ui, sans-serif; color: var(--panel-muted); border-bottom: 1px solid rgba(255,255,255,0.15); cursor: move; user-select: none; touch-action: none; position: sticky; top: -4px; background: rgba(18,24,32,0.96); }
+  .sights { display: grid; gap: 1px; }
+  .sights button { text-align: left; font: 13px system-ui, sans-serif; color: var(--panel-fg); background: none; border: 0; border-radius: 4px; padding: 5px 10px; cursor: pointer; white-space: nowrap; }
+  .sights button:hover:not(:disabled) { background: rgba(255, 214, 120, 0.25); }
+  .sights button:disabled { opacity: 0.45; cursor: default; }
   .fp .skyrow { display: flex; gap: 4px; align-items: center; margin: 3px 0; flex-wrap: wrap; }
   .fp .skyrow button, .fp .skyrow select, .fp .skyrow input { font: inherit; font-size: 12px; background: rgba(255,255,255,0.08); color: var(--panel-fg); border: 1px solid rgba(255,255,255,0.25); border-radius: 4px; padding: 2px 6px; cursor: pointer; color-scheme: dark; }
   .fp h2 { font-size: 13px; margin: 8px 0 2px; font-weight: 600; }
@@ -150,10 +153,9 @@
   <div class="skyrow"><button type="button" id="rdLog">Download ride log (CSV)</button></div>
   <p class="hint" id="rdState" style="margin:2px 0 6px"></p>
 </div></aside>
-<aside class="fp min" id="pSights" aria-label="Sights"><div class="fpBar"><span>Sights</span><button type="button" class="fpMin" title="Minimize / restore">+</button></div><div class="fpBody">
-  <div class="sights" id="sightList"></div>
-        </div></aside>
+<button type="button" id="sightsBtn" aria-haspopup="true" aria-expanded="false"><span>Sights</span><i>&#9656;</i></button>
 </div>
+<div id="sightMenu" hidden role="menu"><div id="smBar"><span>Sights</span></div><div class="sights" id="sightList"></div></div>
 <aside class="fp" id="pHelp" hidden aria-label="Help"><div class="fpBar"><span>Help</span><button type="button" class="fpMin" title="Minimize / restore">&ndash;</button><button type="button" class="fpClose" title="Close">&times;</button></div><div class="fpBody">
 <h2>About</h2>
 <p>Real building footprints and roof heights for Manhattan (<span id="status">loading&hellip;</span>). Street grid rotated 29&deg; from true north. 1 unit = 100 m; building heights are exaggerated 1.5&times;.</p>
@@ -166,7 +168,7 @@
 <p>Simulation: Up/Down arrow = speed (starts at the speed of the reference power)</p>
 <h2>Credits and data</h2>
 <p>Landmark models (CC BY 4.0, Sketchfab): One World Trade Center and Chrysler Building by NanoRay; Empire State Building by NanoRay; The Dakota by Cristian Rangel (stylized); Guggenheim Museum by vSpline; Charging Bull by gelmi.com.br; Alma Mater by mkturkcan; Statue of Liberty by e-sfera. Cyclist model: "Cyclist - racing position - free 3d printable" by Andy woodhead (CC BY 4.0, Sketchfab; base removed, chain removed, decimated, wheels split).</p>
-<p>Brooklyn Bridge, Rockefeller Center, the UN and the Staten Island ferry terminals and ferries are procedural models (Rockefeller tower and Radio City on the real footprints).</p>
+<p>Brooklyn Bridge, Rockefeller Center, St. Patrick's Cathedral, Grand Central Terminal, the UN and the Staten Island ferry terminals and ferries are procedural models (Rockefeller tower and Radio City on the real footprints).</p>
 <p>Facade textures are procedural (windows; brick, sandstone, concrete or glass assigned by a hash, not from real material data). Building data: NYC Open Data (Building Footprints, Borough Boundaries, Parks, Street Centerline). Road widths are assumed (avenues 24 m, streets 15 m), sidewalks (4.5 m, light concrete) are generated around each footprint; the footpaths, water bodies, meadows and woods of Central Park are &copy; OpenStreetMap contributors (ODbL). Terrain heights: AWS Terrain Tiles (USGS 3DEP and other open elevation data), 20 m grid, exaggerated 1.5&times; like the buildings. The New Jersey shore is hand-drawn. All data is embedded, so the page also opens from file://.</p>
 </div></aside>
 <aside class="fp" id="pDash" hidden aria-label="Speedometer"><div class="fpBar"><span>Speedometer</span><button type="button" class="fpMin" title="Minimize / restore">&ndash;</button></div><div class="fpBody">
@@ -248,6 +250,37 @@
     el.addEventListener('pointercancel', () => { d = null; });
     el.addEventListener('dblclick', e => { if (e.target.closest('button')) return; ['transform', 'bottom', 'left', 'top'].forEach(k => el.style[k] = ''); delete S.panels.rideHud; save(); });
     window.addEventListener('resize', () => { const r = el.getBoundingClientRect(); if (el.style.top && (r.left > innerWidth - 60 || r.top > innerHeight - 30)) put(innerWidth - r.width - 12, innerHeight - r.height - 12); });
+  })();
+  // sights: a popup menu next to the button; closes on a choice, a click elsewhere or Escape
+  (() => {
+    const btn = document.getElementById('sightsBtn'), menu = document.getElementById('sightMenu');
+    const close = () => { menu.hidden = true; btn.classList.remove('on'); btn.setAttribute('aria-expanded', 'false'); };
+    // the button itself can be dragged anywhere (a click without moving opens the menu); double click puts it back into the dock
+    let bd = null, moved = false;
+    const putBtn = (l, t) => { btn.classList.add('free'); btn.style.left = Math.max(0, Math.min(innerWidth - 60, l)) + 'px'; btn.style.top = Math.max(0, Math.min(innerHeight - 30, t)) + 'px'; };
+    const PB = S.panels.sightsBtn; if (PB) putBtn(parseFloat(PB.left), parseFloat(PB.top));
+    btn.addEventListener('pointerdown', e => { if (e.button) return; const r = btn.getBoundingClientRect(); bd = { dx: e.clientX - r.left, dy: e.clientY - r.top, x: e.clientX, y: e.clientY }; moved = false; btn.setPointerCapture(e.pointerId); });
+    btn.addEventListener('pointermove', e => { if (!bd) return; if (!moved && Math.hypot(e.clientX - bd.x, e.clientY - bd.y) < 5) return; if (!moved) { moved = true; close(); const r = btn.getBoundingClientRect(); btn.style.width = r.width + 'px'; } putBtn(e.clientX - bd.dx, e.clientY - bd.dy); btn.style.zIndex = ++z; });
+    btn.addEventListener('pointerup', () => { if (bd && moved) { S.panels.sightsBtn = { left: btn.style.left, top: btn.style.top }; save(); } bd = null; });
+    btn.addEventListener('pointercancel', () => { bd = null; });
+    btn.addEventListener('dblclick', () => { btn.classList.remove('free'); btn.style.left = btn.style.top = btn.style.width = ''; delete S.panels.sightsBtn; save(); });
+    btn.addEventListener('click', e => {
+      if (moved) { moved = false; return; }                                       // the click that ends a drag opens nothing
+      if (!menu.hidden) { close(); return; }
+      const r = btn.getBoundingClientRect(); menu.hidden = false; btn.classList.add('on'); btn.setAttribute('aria-expanded', 'true'); menu.style.zIndex = ++z;
+      const P = S.panels.sightMenu, w = menu.offsetWidth;                         // opens where it was left, else next to the button
+      if (P && parseFloat(P.left) < innerWidth - 60 && parseFloat(P.top) < innerHeight - 30) { menu.style.left = P.left; menu.style.top = P.top; }
+      else { menu.style.left = Math.max(6, Math.min(r.right + 6, innerWidth - w - 6)) + 'px'; menu.style.top = Math.max(6, Math.min(r.top, innerHeight - menu.offsetHeight - 6)) + 'px'; }
+    });
+    const bar = document.getElementById('smBar'); let d = null;                      // drag the menu by its title
+    bar.addEventListener('pointerdown', e => { if (e.button) return; const r = menu.getBoundingClientRect(); d = { dx: e.clientX - r.left, dy: e.clientY - r.top }; bar.setPointerCapture(e.pointerId); });
+    bar.addEventListener('pointermove', e => { if (!d) return; menu.style.left = Math.max(0, Math.min(innerWidth - 60, e.clientX - d.dx)) + 'px'; menu.style.top = Math.max(0, Math.min(innerHeight - 30, e.clientY - d.dy)) + 'px'; });
+    bar.addEventListener('pointerup', () => { if (d) { S.panels.sightMenu = { left: menu.style.left, top: menu.style.top }; save(); } d = null; });
+    bar.addEventListener('pointercancel', () => { d = null; });
+    bar.addEventListener('dblclick', () => { delete S.panels.sightMenu; const r = btn.getBoundingClientRect(); menu.style.left = Math.max(6, r.right + 6) + 'px'; menu.style.top = Math.max(6, r.top) + 'px'; save(); });
+    menu.addEventListener('click', e => { if (e.target.closest('button:not(:disabled)')) close(); });
+    document.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target) && !btn.contains(e.target)) close(); });
+    window.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) close(); });
   })();
   const help = document.getElementById('pHelp');
   document.getElementById('helpBtn').addEventListener('click', () => { help.hidden = !help.hidden; if (!help.hidden) { help.classList.remove('min'); help.querySelector('.fpMin').innerHTML = '&ndash;'; help.style.zIndex = ++z; } });
@@ -983,6 +1016,7 @@ const LANDMARKS = [
   { key: 'un_headquarters', name: 'United Nations Headquarters', lat: 40.74900, lon: -73.96800, heightM: 154, yaw: 0, hx: 0, hu: 0, procedural: 'un' },
   { key: 'rockefeller_center', name: 'Rockefeller Center', lat: 40.75870, lon: -73.97870, heightM: 254, yaw: 0, hx: 0, hu: 0, procedural: 'rock' },
   { key: 'st_patricks_cathedral', name: "St. Patrick's Cathedral", lat: 40.75850, lon: -73.97600, heightM: 101, yaw: 0, hx: 0, hu: 0, procedural: 'patrick' },     // built in code from the real footprint (PATRICK_PART)
+  { key: 'grand_central_terminal', name: 'Grand Central Terminal', lat: 40.75270, lon: -73.97720, heightM: 46, yaw: 0, hx: 0, hu: 0, procedural: 'grand' },     // built in code from the real footprint (GRAND_PART)
   { key: 'empire_state_building', name: 'Empire State Building', lat: 40.74844, lon: -73.98566, heightM: 443, yaw: 0, hx: 0.74, hu: 0.44 },
   { key: 'dakota_building', name: 'The Dakota (stylized model)', lat: 40.77785, lon: -73.97614, heightM: 40, yaw: 0, hx: 0.42, hu: 0.5 },
   { key: 'charging_bull', name: 'Charging Bull (Wall Street)', lat: 40.70557, lon: -74.01341, heightM: 3.4, yaw: 0, hx: 0, hu: 0 },
@@ -1004,8 +1038,9 @@ const ROCK_PARTS = {
   hall: { poly: [-1580,72793, -1579,72183, -875,72183, -876,72793], h: 35.1 }
 };
 const PATRICK_PART = { poly: [1222,72295, 1651,72298, 1651,72257, 1957,72260, 1957,72302, 2168,72304, 2167,72361, 2183,72373, 2188,72368, 2221,72373, 2240,72398, 2235,72434, 2362,72435, 2390,72464, 2390,72511, 2362,72541, 2236,72540, 2241,72575, 2222,72602, 2192,72608, 2180,72602, 2167,72612, 2167,72673, 1958,72671, 1958,72719, 1649,72716, 1649,72679, 1219,72676], h: 42 };   // St. Patrick's Cathedral, the facade on Fifth Avenue faces -x, the Lady Chapel +x
+const GRAND_PART = { poly: [4556,66853, 3644,66857, 3642,66188, 3673,66188, 3672,65988, 4530,65984, 4530,66187, 4554,66186, 4556,66768], h: 45.8 };      // Grand Central Terminal
 const SKIP = LANDMARKS.filter(l => l.hx > 0).map(l => { const [x, u] = ll(l.lat, l.lon); return [x, u, l.hx, l.hu, terrainY(x, u) + l.heightM / 100 * VE]; });
-for (const part of [...Object.values(UN_PARTS), ...Object.values(ROCK_PARTS), PATRICK_PART]) {                  // centre of mass of each footprint lies inside it: removes exactly that building
+for (const part of [...Object.values(UN_PARTS), ...Object.values(ROCK_PARTS), PATRICK_PART, GRAND_PART]) {                  // centre of mass of each footprint lies inside it: removes exactly that building
   let sx = 0, su = 0; const n = part.poly.length / 2;
   for (let i = 0; i < part.poly.length; i += 2) { sx += part.poly[i]; su += part.poly[i + 1]; }
   SKIP.push([sx / n * DM, su / n * DM, 0.01, 0.01, terrainY(sx / n * DM, su / n * DM) + part.h / 100 * VE]);
@@ -1622,7 +1657,90 @@ function buildPatrick() {
   scene.updateMatrixWorld(true);
   return { target: { pos: content.localToWorld(P(1.3, UC, Y(45))), dist: 0.9 } };
 }
-function stepRock(t) {                                         // day / night: lit crown and signs, tree lights, angels, skaters
+/* Grand Central Terminal (42nd Street at Park Avenue): built from the real footprint (GRAND_PART): the 86 m wide south facade on 42nd Street with three
+ * arched windows between paired columns, the cornice with the "Glory of Commerce" group and the clock, and the main building with its mansard roof.
+ * Facade, side bays and windows are canvas textures; the arched windows glow warm at night (GC_FX, stepRock). Heights in m. */
+const GC_FX = { mats: [] };
+function buildGrandCentral() {
+  const group = new THREE.Group(), fp = ccwPts(GRAND_PART.poly);
+  const X0 = 3.642, X1 = 4.556, XA = 3.672, XB = 4.530, UF = 65.984, UM = 66.188, UN = 66.857, CX = (XA + XB) / 2;      // main block X0..X1 x UM..UN, front block XA..XB x UF..UM
+  const G = Math.min(...fp.map(p => terrainY(p[0], p[1]))), Y = h => G + h * 0.01 * VE;
+  const stone = new THREE.MeshStandardMaterial({ color: 0xd8cfb7, roughness: 0.9 }), plain = new THREE.MeshStandardMaterial({ roughness: 0.9, vertexColors: true, side: THREE.DoubleSide });
+  const roof = new THREE.MeshStandardMaterial({ color: 0x6d7f78, roughness: 0.7, side: THREE.DoubleSide }), dark = new THREE.MeshStandardMaterial({ color: 0xb9ae93, roughness: 0.9 });
+  const lit = (map, emap) => { const m = new THREE.MeshStandardMaterial({ map, roughness: 0.85, emissive: 0xffffff, emissiveMap: emap, emissiveIntensity: 0 }); GC_FX.mats.push(m); return m; };
+  const box = (x0, x1, u0, u1, h0, h1, mat = stone) => { const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, (h1 - h0) * 0.01 * VE, u1 - u0), mat); m.position.set((x0 + x1) / 2, Y((h0 + h1) / 2), -(u0 + u1) / 2); m.castShadow = m.receiveShadow = true; group.add(m); return m; };
+  const cyl = (x, u, r0, r1, h0, h1, seg, mat = stone) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, (h1 - h0) * 0.01 * VE, seg), mat); m.position.set(x, Y((h0 + h1) / 2), -u); m.castShadow = true; group.add(m); return m; };
+  const ball = (x, u, r, h, mat = stone) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), mat); m.position.set(x, Y(h), -u); m.scale.y = VE; m.castShadow = true; group.add(m); return m; };
+  const archPath = (g, cx, yb, spring, r) => { g.beginPath(); g.moveTo(cx - r, yb); g.lineTo(cx - r, spring); g.arc(cx, spring, r, Math.PI, 0); g.lineTo(cx + r, yb); g.closePath(); };
+  // ---- body: the whole footprint up to the cornice
+  addSolid(group, fp, Y(0), Y(34), G, 0xd8cfb7, plain);
+  // ---- south facade (42nd Street): one texture, 85.8 m x 34 m
+  const W = 1030, H = 408, S = 12, FW = (XB - XA), FH = 34 * 0.01 * VE;
+  const facade = (glow) => labelTex(W, H, (g, w, h) => {
+    const Xp = m => w / 2 + m * S, Yp = hh => h - hh * S;
+    g.fillStyle = glow ? '#000' : '#d8cfb7'; g.fillRect(0, 0, w, h);
+    if (!glow) {
+      g.fillStyle = '#c9bea3'; g.fillRect(0, Yp(8), w, 8 * S); g.strokeStyle = '#b3a88c'; g.lineWidth = 1.5;                   // rusticated base
+      for (let r = 0; r < 6; r++) { const y = Yp(r * 1.4 + 1.4); g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); for (let x = (r % 2) * 25; x < w; x += 50) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 1.4 * S); g.stroke(); } }
+      g.fillStyle = '#cdc3a8'; g.fillRect(0, Yp(34), w, 3 * S); g.fillStyle = '#bdb298'; g.fillRect(0, Yp(31), w, 5);       // entablature
+      g.fillStyle = '#b8ad92'; for (let x = 4; x < w; x += 12) g.fillRect(x, Yp(31), 6, 10);                                    // dentils
+    }
+    for (const c of [-24, 0, 24]) {                                                                                           // three arched windows
+      archPath(g, Xp(c), Yp(8.5), Yp(22), 7.5 * S); g.fillStyle = glow ? '#ffcf7a' : '#27364e'; g.fill();
+      g.save(); archPath(g, Xp(c), Yp(8.5), Yp(22), 7.5 * S); g.clip(); g.strokeStyle = glow ? '#3a2a14' : '#8d836b'; g.lineWidth = 3;
+      for (let k = -3; k <= 3; k++) { g.beginPath(); g.moveTo(Xp(c + k * 2.1), Yp(8.5)); g.lineTo(Xp(c + k * 2.1), Yp(31)); g.stroke(); }
+      for (let hh = 11; hh < 30; hh += 3) { g.beginPath(); g.moveTo(Xp(c - 8), Yp(hh)); g.lineTo(Xp(c + 8), Yp(hh)); g.stroke(); } g.restore();
+      if (!glow) { archPath(g, Xp(c), Yp(8.5), Yp(22), 7.5 * S); g.strokeStyle = '#a99e84'; g.lineWidth = 7; g.stroke(); }
+    }
+    for (const sg of [-1, 1]) for (const c of [36.3, 39.8]) for (const [h0, h1] of [[11, 19], [22, 28]]) {                  // side bays
+      g.fillStyle = glow ? '#ffcf7a' : '#27364e'; g.fillRect(Xp(sg * c) - 1.3 * S, Yp(h1), 2.6 * S, (h1 - h0) * S);
+      if (!glow) { g.strokeStyle = '#a99e84'; g.lineWidth = 4; g.strokeRect(Xp(sg * c) - 1.3 * S, Yp(h1), 2.6 * S, (h1 - h0) * S); }
+    }
+  });
+  { const m = new THREE.Mesh(new THREE.PlaneGeometry(FW, FH), lit(facade(false), facade(true))); m.position.set(CX, Y(17), -UF + 0.0006); group.add(m); }
+  for (const c of [-36, -12, 12, 36]) for (const d of [-1.7, 1.7]) {                                                          // paired columns
+    const x = CX + (c + d) * 0.01; cyl(x, UF - 0.009, 0.0105, 0.0095, 8, 31, 14); box(x - 0.0125, x + 0.0125, UF - 0.0215, UF - 0.0035, 31, 31.8, dark); box(x - 0.0125, x + 0.0125, UF - 0.0215, UF - 0.0035, 7.2, 8, dark); }
+  box(XA - 0.012, XB + 0.012, UF - 0.023, UF + 0.012, 33, 34.6, dark);                                                        // cornice, projecting
+  box(XA - 0.002, XB + 0.002, UF, UM + 0.001, 34.6, 35, dark);                                                                // roof slab of the front block
+  // ---- "Glory of Commerce" and the clock above the centre window
+  box(CX - 0.09, CX + 0.09, UF - 0.003, UF + 0.07, 35, 38, dark); box(CX - 0.05, CX + 0.05, UF + 0.0, UF + 0.06, 38, 40);
+  cyl(CX, UF + 0.03, 0.014, 0.009, 40, 49, 8); ball(CX, UF + 0.03, 0.009, 50.5);                                                // Mercury
+  box(CX - 0.012, CX + 0.012, UF + 0.02, UF + 0.04, 44, 47, stone);                                                            // outstretched arms (stylized)
+  for (const sg of [-1, 1]) { cyl(CX + sg * 0.07, UF + 0.03, 0.009, 0.0065, 38, 45, 8); ball(CX + sg * 0.07, UF + 0.03, 0.0065, 46); }     // Hercules and Minerva
+  { const m = new THREE.Mesh(new THREE.CircleGeometry(0.022, 32), new THREE.MeshStandardMaterial({ roughness: 0.6, map: labelTex(128, 128, (g, w, h) => {
+      g.fillStyle = '#e8e2d0'; g.beginPath(); g.arc(64, 64, 62, 0, 6.2832); g.fill(); g.strokeStyle = '#3a342a'; g.lineWidth = 5; g.stroke(); g.lineWidth = 3;
+      for (let k = 0; k < 12; k++) { const a = k * Math.PI / 6; g.beginPath(); g.moveTo(64 + 50 * Math.cos(a), 64 + 50 * Math.sin(a)); g.lineTo(64 + 58 * Math.cos(a), 64 + 58 * Math.sin(a)); g.stroke(); }
+      g.lineWidth = 6; g.beginPath(); g.moveTo(64, 64); g.lineTo(64, 24); g.stroke(); g.lineWidth = 4; g.beginPath(); g.moveTo(64, 64); g.lineTo(92, 78); g.stroke(); }) }));
+    m.position.set(CX, Y(42.5), -(UF - 0.0012)); group.add(m); }                                                    // the clock in front of the group, facing 42nd Street
+  // ---- side walls with tall arched bays (west, east, north)
+  const bayTex = glow => labelTex(64, 192, (g, w, h) => {
+    g.fillStyle = glow ? '#000' : '#d8cfb7'; g.fillRect(0, 0, w, h); archPath(g, 32, h - 14, 62, 20); g.fillStyle = glow ? '#ffcf7a' : '#27364e'; g.fill();
+    g.strokeStyle = glow ? '#3a2a14' : '#a99e84'; g.lineWidth = glow ? 2 : 4; archPath(g, 32, h - 14, 62, 20); g.stroke();
+    g.beginPath(); g.moveTo(32, 42); g.lineTo(32, h - 14); g.moveTo(12, 100); g.lineTo(52, 100); g.moveTo(12, 140); g.lineTo(52, 140); g.stroke(); });
+  const side = (kind, c, a0, a1, bays) => {
+    const mats = lit(bayTex(false), bayTex(true)); for (const t of [mats.map, mats.emissiveMap]) { t.wrapS = THREE.RepeatWrapping; t.repeat.set(bays, 1); }
+    const len = a1 - a0, m = new THREE.Mesh(new THREE.PlaneGeometry(len, 24 * 0.01 * VE), mats), y = Y(20);
+    if (kind === 'W') { m.position.set(c - 0.0006, y, -(a0 + a1) / 2); m.rotation.y = -Math.PI / 2; } else if (kind === 'E') { m.position.set(c + 0.0006, y, -(a0 + a1) / 2); m.rotation.y = Math.PI / 2; }
+    else { m.position.set((a0 + a1) / 2, y, -c - 0.0006); m.rotation.y = Math.PI; }
+    group.add(m); };
+  side('W', X0, UM, UN, 12); side('W', XA, UF + 0.01, UM - 0.003, 3); side('E', X1, UM, UN, 12); side('E', XB, UF + 0.01, UM - 0.003, 3); side('N', UN, X0 + 0.002, X1 - 0.002, 16);
+  box(X0 - 0.004, X1 + 0.004, UM - 0.004, UN + 0.004, 33, 34.5, dark);                                                         // cornice of the main block
+  // ---- mansard roof of the main block: frustum from the cornice (34 m) to 46 m
+  { const b = [[X0, UM], [X1, UM], [X1, UN], [X0, UN]], t = [[X0 + 0.10, UM + 0.10], [X1 - 0.10, UM + 0.10], [X1 - 0.10, UN - 0.10], [X0 + 0.10, UN - 0.10]], p = [];
+    const V = (q, h) => [q[0], Y(h), -q[1]];
+    for (let i = 0; i < 4; i++) { const k = (i + 1) % 4; p.push(...V(b[i], 34.5), ...V(b[k], 34.5), ...V(t[k], 46), ...V(b[i], 34.5), ...V(t[k], 46), ...V(t[i], 46)); }
+    p.push(...V(t[0], 46), ...V(t[1], 46), ...V(t[2], 46), ...V(t[0], 46), ...V(t[2], 46), ...V(t[3], 46));
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, roof); m.castShadow = true; m.receiveShadow = true; group.add(m);
+    for (let i = 0; i < 3; i++) box(X0 + 0.25 + i * 0.27, X0 + 0.30 + i * 0.27, UM + 0.30, UM + 0.35, 46, 50, roof); }          // chimneys
+  group.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  COLL.add(Float32Array.from(fp, p => p[0]), Float32Array.from(fp, p => p[1]), fp.length, Y(46));
+  landmarkGroup.add(group);
+  scene.updateMatrixWorld(true);
+  return { target: { pos: content.localToWorld(P(CX, UF, Y(22))), dist: 0.55 } };
+}
+function stepRock(t) {
+  { const gn = Math.min(1, TRAFFIC_GLOW.value); for (const m of GC_FX.mats) m.emissiveIntensity = 0.95 * gn; }      // Grand Central: the arched windows glow at night                                         // day / night: lit crown and signs, tree lights, angels, skaters
   const night = Math.min(1, TRAFFIC_GLOW.value);
   if (ROCK_FX.crown) ROCK_FX.crown.color.setScalar(0.45 + 1.05 * night);
   for (const m of ROCK_FX.signs) m.color.setScalar(0.65 + 0.85 * night);
@@ -2014,7 +2132,7 @@ function b64ToBuf(b) { const bin = atob(b), a = new Uint8Array(bin.length); for 
   }
   for (const L of LANDMARKS) {
     if (L.procedural) {                                           // Flatiron: closed solid built from the real footprint, no photo model
-      const { target } = L.procedural === 'un' ? buildUN(L) : L.procedural === 'rock' ? buildRock(L) : L.procedural === 'patrick' ? buildPatrick(L) : L.procedural === 'bridge' ? buildBridge() : buildFlatiron(L);
+      const { target } = L.procedural === 'un' ? buildUN(L) : L.procedural === 'rock' ? buildRock(L) : L.procedural === 'patrick' ? buildPatrick(L) : L.procedural === 'grand' ? buildGrandCentral(L) : L.procedural === 'bridge' ? buildBridge() : buildFlatiron(L);
       SIGHT_TARGETS[L.key] = target;
       const btn0 = document.getElementById('sight_' + L.key); if (btn0) btn0.disabled = false;
       continue;

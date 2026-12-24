@@ -675,7 +675,7 @@ const streetGroup = [];
  * so vehicles can overlap. Headlights and tail lights glow in night mode. */
 const TRAFFIC_GLOW = { value: 0 };
 const trafficGroup = new THREE.Group(); content.add(trafficGroup);
-const TRAFFIC_AVOID = { on: false, xs: [0, 0, 0, 0, 0], us: [0, 0, 0, 0, 0], r2: 0.09 * 0.09 };   // during the ergometer ride: vehicles stop for a rider ahead (stepTraffic), none is hidden
+const TRAFFIC_AVOID = { on: false, xs: Array(7).fill(1e6), us: Array(7).fill(1e6), vx: Array(7).fill(0), vu: Array(7).fill(0) };   // during the ergometer ride: five riders and the two animals (position and velocity, units/s); vehicles brake for them (stepTraffic)
 const stepTraffic = (() => {
   // street graph
   const streets = [];
@@ -841,17 +841,18 @@ const stepTraffic = (() => {
     for (const v of all) if (v.px !== undefined) { const k = Math.floor(v.px / CELL) * 4096 + Math.floor(v.pu / CELL); let l = cgrid.get(k); if (!l) cgrid.set(k, l = []); l.push(v); }
     beamMat.opacity = Math.min(1, TRAFFIC_GLOW.value) * 0.95; for (const T of types) T.beams.visible = beamMat.opacity > 0.02;
     for (const v of all) {
-      let blocked = false, flee = false;                                  // riders: stop for one within 14 m ahead or beside, drive on faster if one comes up from behind (8 m)
-      if (TRAFFIC_AVOID.on && v.px !== undefined) {
-        const c0 = Math.cos(v.th), s0 = Math.sin(v.th);
-        for (let k = 0; k < 5; k++) {
-          const ex = TRAFFIC_AVOID.xs[k] - v.px, eu = TRAFFIC_AVOID.us[k] - v.pu, al = ex * c0 + eu * s0, la = -ex * s0 + eu * c0;
-          if (al > -0.03 && ex * ex + eu * eu < 0.14 * 0.14) { blocked = true; break; }                  // a rider within 14 m ahead or beside (also across a junction): stop
-          if (Math.abs(la) < 0.045 && al <= -0.03 && al > -0.08) flee = true;                        // a rider close behind in the same lane: drive on
+      let brake = 1, flee = false;                                        // riders and animals: brake for one that is, or within 1.4 s will be, in the vehicle's path (14 m ahead, lane wide);
+      if (TRAFFIC_AVOID.on && v.px !== undefined) {                       // drive on faster if one comes up close behind in the same lane. Nobody beside or behind stops a vehicle.
+        const c0 = Math.cos(v.th), s0 = Math.sin(v.th), A = TRAFFIC_AVOID;
+        for (let k = 0; k < A.xs.length; k++) {
+          for (const tau of [0, 0.7, 1.4]) {
+            const ex = A.xs[k] + A.vx[k] * tau - v.px, eu = A.us[k] + A.vu[k] * tau - v.pu, al = ex * c0 + eu * s0, la = -ex * s0 + eu * c0;
+            if (al > -0.02 && al < 0.14 && Math.abs(la) < 0.032) brake = Math.min(brake, Math.max(0, (al - 0.05) / 0.08));   // stops about 5 m before it
+            else if (tau === 0 && Math.abs(la) < 0.045 && al <= -0.02 && al > -0.08) flee = true;
+          }
         }
       }
-      if (blocked && rgrid && nearRoute(v.px, v.pu, 0.07) >= 0) { blocked = false; flee = true; }          // on or beside the yellow lane: never stop there
-      let tgt = blocked ? 0 : flee ? 1.8 : 1; if (v.f === undefined) v.f = 1;
+      let tgt = Math.min(brake, flee ? 1.8 : 1); if (v.f === undefined) v.f = 1;
       if (v.px !== undefined) {                                                                 // keep a gap to the vehicle ahead (same direction, same lane)
         const c0 = Math.cos(v.th), s0 = Math.sin(v.th), hl = v.T.bus ? 0.06 : 0.025, kx = Math.floor(v.px / CELL), ku = Math.floor(v.pu / CELL);
         let gf = 1;
@@ -859,6 +860,8 @@ const stepTraffic = (() => {
           for (const w of l) { if (w === v) continue; const ex = w.px - v.px, eu = w.pu - v.pu, al = ex * c0 + eu * s0; if (al <= 0 || al > 0.3) continue;
             if (Math.abs(-ex * s0 + eu * c0) > 0.032 || Math.cos(w.th - v.th) < 0.5) continue;
             const need = hl + (w.T.bus ? 0.06 : 0.025) + 0.02; gf = Math.min(gf, Math.max(0, (al - need) / 0.12)); } }
+        if (v.ghost > 0) { v.ghost -= dt; gf = 1; }                                             // a jam that lasts (vehicles waiting for each other at a junction) dissolves:
+        if (gf < 0.05 && brake > 0.5) { v.wait = (v.wait || 0) + dt; if (v.wait > 8) { v.ghost = 1.5; v.wait = 0; } } else v.wait = 0;   // after 8 s the vehicle ignores the one ahead for 1.5 s
         tgt = Math.min(tgt, gf);
       }
       v.f += (tgt - v.f) * (1 - Math.exp(-dt * (tgt < v.f ? 4 : 1.2)));
@@ -885,9 +888,12 @@ const stepTraffic = (() => {
         const ex = x - v.px, eu = u - v.pu;
         if (Math.hypot(ex, eu) > 5e-4) v.th += Math.atan2(Math.sin(Math.atan2(eu, ex) - v.th), Math.cos(Math.atan2(eu, ex) - v.th)) * Math.min(1, dt * 8);
       }
-      const th = v.th, c = Math.cos(th), s = Math.sin(th), a = v.T.mesh.instanceMatrix.array, o = v.idx * 16;
-      a[o] = c; a[o + 1] = 0; a[o + 2] = -s; a[o + 3] = 0; a[o + 4] = 0; a[o + 5] = 1; a[o + 6] = 0; a[o + 7] = 0;
-      a[o + 8] = s; a[o + 9] = 0; a[o + 10] = c; a[o + 11] = 0; a[o + 12] = v.px; a[o + 13] = roadY(v.px, v.pu) + 0.004; a[o + 14] = -v.pu; a[o + 15] = 1;
+      const th = v.th, c = Math.cos(th), s = Math.sin(th), a = v.T.mesh.instanceMatrix.array, o = v.idx * 16, ry = roadY(v.px, v.pu);
+      if (v.ry !== undefined) { const d = Math.hypot(v.px - v.ox, v.pu - v.ou); if (d > 2e-5) { const p = Math.atan2(ry - v.ry, d); v.pitch = (v.pitch || 0) + (p - (v.pitch || 0)) * Math.min(1, d / 0.03); } }   // pitch: the slope of the road over the last metres driven
+      v.ry = ry; v.ox = v.px; v.ou = v.pu;
+      const cp = Math.cos(v.pitch || 0), sp = Math.sin(v.pitch || 0);
+      a[o] = c * cp; a[o + 1] = sp; a[o + 2] = -s * cp; a[o + 3] = 0; a[o + 4] = -c * sp; a[o + 5] = cp; a[o + 6] = s * sp; a[o + 7] = 0;
+      a[o + 8] = s; a[o + 9] = 0; a[o + 10] = c; a[o + 11] = 0; a[o + 12] = v.px; a[o + 13] = ry + 0.004; a[o + 14] = -v.pu; a[o + 15] = 1;
     }
     for (const T of types) T.mesh.instanceMatrix.needsUpdate = true;
   };
@@ -3297,16 +3303,22 @@ const RIDE = (() => {
   }
   function stepPanther(dt) {
     const sw = $('optPanther'), en = R.on && (!sw || sw.checked), you = riders[0];
-    PAN.g.visible = en && !!PAN.P; HYE.g.visible = en && !!HYE.P; if (!en) return;
+    PAN.g.visible = en && !!PAN.P; HYE.g.visible = en && !!HYE.P; TRAFFIC_AVOID.xs[5] = TRAFFIC_AVOID.xs[6] = 1e6; if (!en) return;
     if (you.s < 0.5 || R.t === 0) { PAN.s = 0; PAN.v = 0; }
     else {
       const e = you.s - 3 - PAN.s, vd = e > 0 || PAN.v > 0.05 ? Math.max(0, Math.min(22, you.v + e * 1.0)) : 0;
       PAN.v += Math.max(-8 * dt, Math.min(6 * dt, vd - PAN.v)); PAN.s = Math.min(LEN - 0.01, PAN.s + PAN.v * dt);
     }
-    if (PAN.P) { putAnimal(PAN, PAN.s, -0.55, dt); PAN.P.update(dt, PAN.v); }
+    const latFor = (A, s, base) => {                                                          // move sideways out of the way of a rider level with the animal (riders do not steer round it)
+      let lat = base; const sd = base < 0 ? -1 : 1;
+      for (let pass = 0; pass < 3; pass++) for (const r of riders) if (Math.abs(r.s - s) < 2.6 && Math.abs(lat - r.lane) < 0.75) lat = r.lane + sd * 0.75;
+      A.lat = A.lat === undefined ? lat : A.lat + (lat - A.lat) * (1 - Math.exp(-dt * 3)); return A.lat;
+    };
+    const report = (A, k) => { const p = A.g.position; TRAFFIC_AVOID.xs[k] = p.x; TRAFFIC_AVOID.us[k] = -p.z; const sa = Math.max(0, A.s - 2), sb = Math.min(LEN - 0.01, A.s + 2), hx = at(RX, sb) - at(RX, sa), hu = at(RU, sb) - at(RU, sa), hl = Math.hypot(hx, hu) || 1; TRAFFIC_AVOID.vx[k] = hx / hl * A.v * 0.01; TRAFFIC_AVOID.vu[k] = hu / hl * A.v * 0.01; };
+    if (PAN.P) { putAnimal(PAN, PAN.s, latFor(PAN, PAN.s, -0.55), dt); PAN.P.update(dt, PAN.v); report(PAN, 5); }
     if (HYE.P) {                                                                              // runs beside the panther, drifting a little forwards and back
       HYE.s = Math.max(0, Math.min(LEN - 0.01, PAN.s + (PAN.v > 0.3 ? 0.3 * Math.sin(R.t * 0.35) - 0.1 : 0))); HYE.v = PAN.v;
-      putAnimal(HYE, HYE.s, 0.55, dt); HYE.P.update(dt, HYE.v);
+      putAnimal(HYE, HYE.s, latFor(HYE, HYE.s, 0.55), dt); HYE.P.update(dt, HYE.v); report(HYE, 6);
     }
   }
   function recolour(map, col, hcol) {                                         // white jersey and teal helmet of the model texture get the rider's jersey and helmet colour
@@ -3412,7 +3424,7 @@ const RIDE = (() => {
     riders.forEach((r, i) => { Object.assign(r, { qInit: false, s: 0, v: 0, P: 0, Pavg: 0, phi: 0, z: i ? clamp(gauss(), -2, 2) : 0, ph: [Math.random() * TAU, Math.random() * TAU], per: [40 + Math.random() * 40, 90 + Math.random() * 60] }); });
     R.log = []; R.kj = 0; R.logT = 0;
     Object.assign(R, { camA: null, sweepT: 0, on: true, paused: false, started: false, finished: false, t: 0, power: 0, cad: 0, res: null, hr: 0, sent: null, lastSend: 0, camPos: null, camLook: null, seen: performance.now(), demo: true });
-    $('rdState').textContent = ''; bikes.visible = true; PAN.s = 0; PAN.v = 0; PAN.qInit = HYE.qInit = false; TRAFFIC_AVOID.on = true; $('rideHud').hidden = false; $('pDash').hidden = false; $('rhPause').textContent = tr('Pause'); $('rhMsg').textContent = '';
+    $('rdState').textContent = ''; bikes.visible = true; PAN.s = 0; PAN.v = 0; PAN.qInit = HYE.qInit = false; PAN.lat = HYE.lat = undefined; TRAFFIC_AVOID.on = true; $('rideHud').hidden = false; $('pDash').hidden = false; $('rhPause').textContent = tr('Pause'); $('rhMsg').textContent = '';
     try { if (forceSim) throw 0; const d = await api('/data?since=999999999'); R.next = d.next; R.demo = false; R.started = false; }       // an ergometer (paired, or the server) answers: live mode
     catch { R.demo = true; R.started = true; for (const r of riders) r.v = steadyV(r === riders[0] ? R.refP : compP(r, 0), at(GR, 0)); R.simV = riders[0].v; $('rhMsg').textContent = ''; }
     if (!R.demo) { $('rhMsg').textContent = tr('Waiting for the first pedal stroke'); await livePoll(); R.timer = setInterval(livePoll, 500); }
@@ -3534,6 +3546,7 @@ const RIDE = (() => {
         for (const w of r.bike.wheels) w.rotation.z -= r.v * sim / 0.34;
       }
       r.Pavg += (r.P - r.Pavg) * (1 - Math.exp(-dt / 3)); poseBike(r.bike, r.phi); place(r, dt); TRAFFIC_AVOID.xs[i] = r.bike.g.position.x; TRAFFIC_AVOID.us[i] = -r.bike.g.position.z;
+      { const sa = Math.max(0, r.s - 2), sb = Math.min(LEN - 0.01, r.s + 2), hx = at(RX, sb) - at(RX, sa), hu = at(RU, sb) - at(RU, sa), hl = Math.hypot(hx, hu) || 1; TRAFFIC_AVOID.vx[i] = hx / hl * r.v * 0.01; TRAFFIC_AVOID.vu[i] = hu / hl * r.v * 0.01; }
     });
     try { stepPanther(R.paused ? 0 : dt); } catch (e) { PAN.P = HYE.P = null; PAN.g.visible = HYE.g.visible = false; console.warn('panther stopped', e); }
     if (sim > 0) {                                                            // ride log: one row per second of ride time (same columns as the EUR and Donauinsel logs, plus weight and mode)
@@ -3554,7 +3567,7 @@ const RIDE = (() => {
     R.camA = R.camA === null ? hA : R.camA + Math.atan2(Math.sin(hA - R.camA), Math.cos(hA - R.camA)) * (1 - Math.exp(-dt * 2.5));
     R.sweepT = (R.sweepT || 0) + dt;
     const px = at(RX, s0), pz = -at(RU, s0), py = at(RY, s0);
-    const tmpPos = new THREE.Vector3(), tmpLook = new THREE.Vector3();
+    const tmpPos = new THREE.Vector3(), tmpLook = new THREE.Vector3(), tmpRk = new THREE.Vector3();
     if (R.cam === 0) {
       const a = R.camA + 0.44 * Math.sin(R.sweepT * TAU / 18) * Math.min(1, R.sweepT / 4), D = 0.09;
       tmpPos.set(px - Math.cos(a) * D, 0, pz - Math.sin(a) * D); tmpPos.y = Math.max(py + 0.035, roadY(tmpPos.x, -tmpPos.z) + 0.012);
@@ -3570,9 +3583,11 @@ const RIDE = (() => {
       const s1 = Math.min(LEN - 0.01, s0 + 15), sb = Math.max(0, s0 - 2); tmpPos.set(at(RX, sb), at(RY, sb) + 0.03, -at(RU, sb));      // 3 m high, 2 m behind: looks over the rider's helmet
       tmpLook.set(at(RX, s1), at(RY, s1) + 0.012, -at(RU, s1));
     }
-    if (!R.camPos) { R.camPos = tmpPos.clone(); R.camLook = tmpLook.clone(); } else { R.camPos.lerp(tmpPos, R.cam === 0 ? 1 - Math.exp(-dt * 9) : k); R.camLook.lerp(tmpLook, k); }
+    const rkLook = R.finished && FX3.rocket && FX3.rocket.look ? FX3.rocket.look(tmpRk) : null;   // launch after the finish: whatever the camera, it looks at the rocket
+    if (rkLook) tmpLook.copy(rkLook);
+    if (!R.camPos) { R.camPos = tmpPos.clone(); R.camLook = tmpLook.clone(); } else { R.camPos.lerp(tmpPos, R.cam === 0 ? 1 - Math.exp(-dt * 9) : k); R.camLook.lerp(tmpLook, rkLook ? 1 - Math.exp(-dt * 3) : k); }
     camera.position.copy(content.localToWorld(R.camPos.clone())); camera.lookAt(content.localToWorld(R.camLook.clone()));
-    camera.near = 0.012; camera.far = 60; camera.updateProjectionMatrix();     // near 1.2 m (the chase cameras are further from the riders), far 6 km: a longer range would leave too little depth precision for the lane on the asphalt
+    camera.near = 0.012; camera.far = rkLook ? 400 : 60; camera.updateProjectionMatrix();     // near 1.2 m (the chase cameras are further from the riders), far 6 km: a longer range would leave too little depth precision for the lane on the asphalt
     const dir = new THREE.Vector3(); camera.getWorldDirection(dir); nav.yaw = Math.atan2(-dir.x, -dir.z); nav.pitch = Math.asin(clamp(dir.y, -1, 1));
     R.hudT -= dt; if (R.hudT <= 0) { R.hudT = 0.25; hud(); }
   }
@@ -3710,7 +3725,9 @@ const FX3 = (() => { try {
     let L0 = null, lastT = 0, sh = 0, acc = 0;
     const emit = (t, x, y, z, vx, vy, vz) => { const i = sh++ % SM; sp[i * 3] = x; sp[i * 3 + 1] = y; sp[i * 3 + 2] = z; sv[i * 3] = vx; sv[i * 3 + 1] = vy; sv[i * 3 + 2] = vz; sT[i] = t; };
     const resetLaunch = () => { body.position.set(0, 0, 0); body.rotation.set(0, 0, 0); body.visible = true; fl1.visible = fl2.visible = fglow.visible = false; sT.fill(-1e4); sgeo.attributes.aT.needsUpdate = true; out.rocket.L = 0; };
-    out.rocket = { x: X, u: U, y: y0, L: 0, step(t) {
+    out.rocket = { x: X, u: U, y: y0, L: 0,
+      look(v) { if (L0 === null || !body.visible) return null; const rz = body.rotation.z; return v.set(X - Math.sin(rz) * 35 * 0.015, y0 + (body.position.y + Math.cos(rz) * 35) * 0.015, -U); },   // middle of the rocket during the launch (content frame), else null
+      step(t) {
       const dt = Math.min(0.1, Math.max(0, t - lastT)); lastT = t;
       if (RIDE.finished && L0 === null) L0 = t; else if (!RIDE.finished && L0 !== null) { L0 = null; resetLaunch(); }
       const tau = L0 === null ? -1 : t - L0, lift = Math.max(0, tau - 6), flying = body.visible;
